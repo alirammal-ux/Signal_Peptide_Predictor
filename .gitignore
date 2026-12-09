@@ -1,11 +1,17 @@
 # Python
 __pycache__/
 *.pyc
+.venv/
 
 # Jupyter
 .ipynb_checkpoints/
 
-# MMseqs2 temporary folders
+# MMseqs2 temporary folders and unused output
 tmp*/
+*_all_seqs.fasta
+
+# Logs
+nohup.out
+*.log
 
 .vscode/

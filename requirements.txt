@@ -1,13 +1,12 @@
-# Python >= 3.6 (the project runs on Python 3.6.11 on the course VM).
-# No upper bounds: pip picks the newest versions compatible with the Python in use.
+# Tested with Python 3.12, numpy 2.4, pandas 3.0, scikit-learn 1.9, matplotlib 3.10, seaborn 0.13.
 numpy
 pandas
-requests
-pytorch
-scikit-learn>=0.24
+scikit-learn
 matplotlib
 seaborn
-biopython
 requests
-optuna
-mmseqs 
+joblib
+
+# Not installed by pip:
+# - torch and optuna: only for the CNN notebook, already available on Kaggle
+# - MMseqs2 (step 2): conda install -c bioconda mmseqs2

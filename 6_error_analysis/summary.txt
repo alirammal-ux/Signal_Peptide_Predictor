@@ -1,0 +1,95 @@
+## 1. Test-set metrics (n = 1946: 221 SP, 1725 non-SP; MCC interval: 95% bootstrap, 2000 resamples)
+              MCC  precision  recall     F1  balanced_accuracy   TP  FP  FN    TN  threshold  MCC_CI_low  MCC_CI_high
+model                                                                                                                
+von Heijne  0.677      0.689   0.742  0.715              0.850  164  74  57  1651      9.269       0.624        0.725
+SVM         0.894      0.917   0.896  0.906              0.943  198  18  23  1707      0.000       0.862        0.923
+CNN         0.913      0.923   0.923  0.923              0.957  204  17  17  1708      0.500       0.883        0.940
+
+## 1b. Paired bootstrap of the MCC differences
+                  MCC difference  CI low  CI high  resamples with difference <= 0
+comparison                                                                       
+CNN - SVM                  0.019  -0.013    0.053                           0.136
+SVM - von Heijne           0.217   0.163    0.272                           0.000
+CNN - von Heijne           0.236   0.183    0.293                           0.000
+
+## 2. False positive rate of all negatives vs negatives with a transmembrane helix starting before residue 90
+            FPR all negatives FP / negatives  FPR with TM helix FP / TM negatives  FPR without TM helix  share of FP with TM helix
+model                                                                                                                             
+von Heijne             0.0429        74/1725             0.1887            20/106                0.0334                     0.2703
+SVM                    0.0104        18/1725             0.1132            12/106                0.0037                     0.6667
+CNN                    0.0099        17/1725             0.0566             6/106                0.0068                     0.3529
+
+## 2b. Kingdoms of TN, FP, TP and FN (% of the category)
+col_0          Metazoa  Fungi  Plants  Other     n
+row_0                                             
+von Heijne TN     50.6   30.0    17.1    2.2  1651
+von Heijne FP     70.3    8.1    21.6    0.0    74
+von Heijne TP     77.4    9.8    11.0    1.8   164
+von Heijne FN     84.2    3.5     5.3    7.0    57
+SVM TN            51.0   29.3    17.5    2.2  1707
+SVM FP            94.4    0.0     5.6    0.0    18
+SVM TP            79.3    8.6     9.6    2.5   198
+SVM FN            78.3    4.3     8.7    8.7    23
+CNN TN            51.2   29.2    17.4    2.2  1708
+CNN FP            76.5   11.8    11.8    0.0    17
+CNN TP            79.4    8.8     9.3    2.5   204
+CNN FN            76.5    0.0    11.8   11.8    17
+
+## 2c. Top 4 species of TN, FP, TP and FN (% of the category)
+col_0          Homo sapiens  Saccharomyces cerevisiae  Mus musculus  Arabidopsis thaliana  Other species
+row_0                                                                                                   
+von Heijne TN          23.6                      18.7          13.0                  13.4           31.3
+von Heijne FP          32.4                       2.7          27.0                  13.5           24.3
+von Heijne TP          28.0                       1.8           7.9                   1.2           61.0
+von Heijne FN          26.3                       0.0           3.5                   0.0           70.2
+SVM TN                 23.8                      18.2          13.4                  13.5           31.1
+SVM FP                 44.4                       0.0          33.3                   5.6           16.7
+SVM TP                 28.8                       1.5           7.1                   1.0           61.6
+SVM FN                 17.4                       0.0           4.3                   0.0           78.3
+CNN TN                 23.9                      18.1          13.6                  13.5           30.9
+CNN FP                 35.3                       5.9          11.8                  11.8           35.3
+CNN TP                 27.5                       1.5           7.4                   1.0           62.7
+CNN FN                 29.4                       0.0           0.0                   0.0           70.6
+
+## 3. SP length of TP and FN
+                    n  median  mean  % shorter than 20  % longer than 30
+model      group                                                        
+von Heijne TP     164    22.0  23.5               30.5              12.2
+           FN      57    22.0  21.7               31.6               0.0
+SVM        TP     198    22.0  22.4               30.3               6.6
+           FN      23    23.0  28.5               34.8              30.4
+CNN        TP     204    22.0  22.2               32.4               5.4
+           FN      17    31.0  33.4               11.8              52.9
+
+## 3b. Composition of the first 40 residues: FN - TP (largest differences)
+   von Heijne    SVM    CNN
+A      -0.064 -0.028 -0.016
+L      -0.040 -0.025  0.017
+R      -0.010  0.019  0.033
+I       0.031 -0.001 -0.012
+V       0.002 -0.017 -0.030
+P      -0.019  0.027  0.019
+F       0.021  0.006  0.013
+K       0.019  0.005  0.000
+
+## 3c. Composition of the first 40 residues by physico-chemical group
+               nonpolar  aromatic  polar  positive  negative
+von Heijne TP     0.578     0.068  0.203     0.087     0.063
+von Heijne FN     0.487     0.107  0.232     0.097     0.076
+SVM TP            0.558     0.077  0.211     0.087     0.067
+SVM FN            0.525     0.090  0.207     0.116     0.062
+CNN TP            0.557     0.078  0.211     0.087     0.067
+CNN FN            0.534     0.087  0.201     0.122     0.056
+
+## 3d. The 3 most important SVM features (Random Forest ranking) in SVM TP and FN
+                    n  median   mean
+feature    group                    
+kd_len     TP     198   7.000  7.338
+           FN      23   4.000  4.043
+signal_max TP     198   2.154  2.170
+           FN      23   2.017  2.028
+max_kd     TP     198   3.500  3.487
+           FN      23   3.167  3.066
+
+## 3e. von Heijne cleavage regions written for WebLogo
+FN: 57 sequences, all the other SPs (training set and test TP): 1047 sequences

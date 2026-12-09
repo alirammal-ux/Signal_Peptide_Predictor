@@ -1,0 +1,125 @@
+## 1. Dataset: proteins per set and class
+label     SP  non-SP  Total
+set                        
+Fold 1   177    1380   1557
+Fold 2   177    1380   1557
+Fold 3   176    1380   1556
+Fold 4   176    1380   1556
+Fold 5   177    1379   1556
+Test     221    1725   1946
+Total   1104    8624   9728
+
+## 2. Amino acid composition of the SP region (all positives) vs Swiss-Prot
+      SP  SP from residue 2  Swiss-Prot  SP / Swiss-Prot
+M  0.063              0.020       0.024            2.612
+L  0.219              0.229       0.096            2.273
+C  0.029              0.030       0.014            2.061
+A  0.143              0.150       0.083            1.735
+W  0.018              0.018       0.011            1.582
+F  0.050              0.053       0.039            1.300
+V  0.082              0.086       0.068            1.201
+S  0.075              0.078       0.067            1.124
+P  0.041              0.043       0.048            0.867
+G  0.060              0.063       0.071            0.850
+T  0.045              0.047       0.054            0.834
+I  0.045              0.047       0.059            0.770
+R  0.033              0.034       0.055            0.589
+Q  0.021              0.021       0.039            0.523
+H  0.011              0.012       0.023            0.485
+K  0.022              0.023       0.058            0.387
+Y  0.010              0.011       0.029            0.354
+N  0.010              0.011       0.041            0.249
+E  0.013              0.014       0.067            0.198
+D  0.009              0.009       0.055            0.160
+
+## 2b. Amino acid composition of the positive sequences by set (mean per protein)
+   Fold 1  Fold 2  Fold 3  Fold 4  Fold 5   Test
+G   0.080   0.073   0.076   0.074   0.077  0.070
+A   0.080   0.074   0.075   0.082   0.074  0.080
+V   0.065   0.065   0.066   0.066   0.066  0.065
+L   0.094   0.098   0.096   0.093   0.095  0.098
+I   0.046   0.046   0.044   0.043   0.044  0.046
+M   0.022   0.021   0.022   0.022   0.023  0.023
+P   0.059   0.055   0.058   0.059   0.058  0.057
+F   0.042   0.041   0.040   0.037   0.038  0.042
+W   0.014   0.015   0.013   0.015   0.012  0.014
+Y   0.032   0.031   0.033   0.033   0.029  0.033
+S   0.077   0.079   0.081   0.073   0.078  0.076
+T   0.058   0.059   0.060   0.057   0.060  0.056
+C   0.035   0.034   0.036   0.037   0.036  0.033
+N   0.041   0.044   0.040   0.043   0.044  0.041
+Q   0.041   0.039   0.039   0.041   0.041  0.041
+K   0.048   0.057   0.048   0.052   0.051  0.054
+R   0.044   0.045   0.049   0.045   0.046  0.046
+H   0.022   0.024   0.024   0.022   0.021  0.022
+D   0.047   0.049   0.046   0.049   0.050  0.047
+E   0.053   0.053   0.054   0.057   0.056  0.055
+largest difference between sets: 0.0103 (G)
+
+## 3. Cleavage regions written for WebLogo
+training set: 883 sequences, test set: 221 sequences
+
+## 4. Protein length by class
+        count   mean  median  min    max
+label                                   
+SP       1104  399.0   274.0   46   5263
+non-SP   8624  574.5   425.0   40  34350
+
+## 5. SP length (residues)
+median 22, range 14-83, interquartile range 19-25
+
+## 5b. SP length by set
+        count  median  mean
+set                        
+Fold 1    177    22.0  23.1
+Fold 2    177    22.0  22.7
+Fold 3    176    22.0  22.5
+Fold 4    176    22.0  23.6
+Fold 5    177    22.0  22.8
+Test      221    22.0  23.1
+
+## 5c. SP length by kingdom
+         count  median  mean
+kingdom                     
+Metazoa    875    22.0  22.8
+Fungi       96    20.0  21.5
+Plants     104    25.0  25.3
+Other       29    20.0  22.8
+
+## 5d. SP length vs protein length
+Spearman rho = 0.079
+
+## 6. Kingdoms in the whole dataset
+         count     %
+kingdom             
+Metazoa   5314  54.6
+Fungi     2546  26.2
+Plants    1656  17.0
+Other      212   2.2
+
+## 6b. Kingdoms by set (% of the set)
+kingdom  Metazoa  Fungi  Plants  Other
+set                                   
+Fold 1      53.8   27.0    16.8    2.4
+Fold 2      54.7   25.4    18.1    1.7
+Fold 3      55.9   25.3    17.2    1.6
+Fold 4      54.3   26.9    16.6    2.2
+Fold 5      54.4   25.7    17.2    2.8
+Test        54.6   26.7    16.4    2.3
+
+## 6c. Kingdoms by class (% of the class)
+kingdom  Metazoa  Fungi  Plants  Other
+label                                 
+SP          79.3    8.7     9.4    2.6
+non-SP      51.5   28.4    18.0    2.1
+
+## 6d. Top 6 species by class (% of the class)
+label                        SP  non-SP
+organism_name                          
+Homo sapiens               30.5    25.3
+Saccharomyces cerevisiae    1.9    17.9
+Arabidopsis thaliana        1.4    14.2
+Mus musculus                5.7    12.4
+Schizosaccharomyces pombe   0.2     7.9
+Drosophila melanogaster     1.4     4.4
+Other species              58.9    17.8
