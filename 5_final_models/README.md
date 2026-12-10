@@ -63,8 +63,8 @@ Each model folder has a `test_predictions.csv` (`UniprotID, true_class, pred_cla
 - **Convolutions**: three parallel branches of 16 filters of width 5, 9 and 15, then 64 filters of width 9. Each block ends with ReLU, LayerNorm, dropout (0.21) and max-pooling.
 - **Pooling**: the global max and mean are taken over the real residues only; the padding is masked.
 - **Training**: binary cross-entropy and AdamW, with learning rate 5.0 × 10⁻³, weight decay 1.0 × 10⁻⁶, batch size 32 and 12 epochs. The network has 45,585 parameters.
-- **Tuning**: Optuna, with 5-fold cross-validation on the training folds (CV MCC 0.918): `best_params.json`, `study.db`.
-- **Files**: `sigcnn_pipeline.ipynb`, `sigcnn_final_seed0.pt`, `test_predictions.csv`.
+- **Tuning**: Optuna, with 5-fold cross-validation on the training folds: `best_params.json`, `study.db`. The CV MCC of the best trial (0.918) is optimistic; the [nested cross-validation](../4_method_validation/cnn/) gives 0.875 ± 0.026.
+- **Files**: `sigcnn_pipeline.ipynb`, `sigcnn_final_seed0.pt`, `test_predictions.csv`, and [`sigcnn_architecture.png`](cnn/sigcnn_architecture.png), a detailed diagram with tensor shapes and padding mask.
 
 </td>
 </tr>
@@ -72,4 +72,4 @@ Each model folder has a `test_predictions.csv` (`UniprotID, true_class, pred_cla
 
 ---
 
-<p align="center"><a href="../4_method_validation/svm/">← 4b · SVM</a> &nbsp;·&nbsp; <a href="../README.md">Overview</a> &nbsp;·&nbsp; <a href="../6_error_analysis/">6 · Error analysis →</a></p>
+<p align="center"><a href="../4_method_validation/cnn/">← 4c · CNN</a> &nbsp;·&nbsp; <a href="../README.md">Overview</a> &nbsp;·&nbsp; <a href="../6_error_analysis/">6 · Error analysis →</a></p>

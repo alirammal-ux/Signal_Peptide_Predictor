@@ -63,4 +63,4 @@ Standardisation and feature ranking are fitted on the training folds only.
 
 ---
 
-<p align="center"><a href="../von_heijne/">← 4a · von Heijne</a> &nbsp;·&nbsp; <a href="../../README.md">Overview</a> &nbsp;·&nbsp; <a href="../../5_final_models/">5 · Final models →</a></p>
+<p align="center"><a href="../von_heijne/">← 4a · von Heijne</a> &nbsp;·&nbsp; <a href="../../README.md">Overview</a> &nbsp;·&nbsp; <a href="../cnn/">4c · CNN →</a></p>

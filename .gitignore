@@ -15,3 +15,5 @@ nohup.out
 *.log
 
 .vscode/
+
+DECISIONS.md

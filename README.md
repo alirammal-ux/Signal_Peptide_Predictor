@@ -26,7 +26,7 @@ The SVM and the CNN outperform the PSWM by about 0.22 MCC. The CNN's lead over t
 flowchart LR
     A[1 Data collection<br>UniProtKB] --> B[2 Data preparation<br>MMseqs2, split, 5 folds]
     B --> C[3 Data analysis]
-    B --> D[4 Method validation<br>CV of von Heijne and SVM]
+    B --> D[4 Method validation<br>CV of von Heijne,<br>nested CV of SVM and CNN]
     D --> E[5 Final models<br>von Heijne, SVM, CNN]
     E --> F[6 Error analysis]
 ```
@@ -39,7 +39,7 @@ flowchart LR
 | [1_data_collection/](1_data_collection/) | download of the positive and negative sets from UniProtKB |
 | [2_data_preparation/](2_data_preparation/) | redundancy reduction (MMseqs2), training/test split, 5 cross-validation folds |
 | [3_data_analysis/](3_data_analysis/) | composition, cleavage site, lengths and taxonomy of the dataset |
-| [4_method_validation/](4_method_validation/) | cross-validation of [von Heijne](4_method_validation/von_heijne/) and nested cross-validation of the [SVM](4_method_validation/svm/) |
+| [4_method_validation/](4_method_validation/) | cross-validation of [von Heijne](4_method_validation/von_heijne/) and nested cross-validation of the [SVM](4_method_validation/svm/) and the [CNN](4_method_validation/cnn/) |
 | [5_final_models/](5_final_models/) | final models, trained on the training set and evaluated once on the test set |
 | [6_error_analysis/](6_error_analysis/) | benchmark of the three models and analysis of their errors |
 | [docs/](docs/) | report and supplementary materials |
@@ -54,7 +54,7 @@ cd Signal_Peptide_Predictor
 pip install -r requirements.txt
 ```
 
-Tested with Python 3.12. External tools: [MMseqs2](https://github.com/soedinglab/MMseqs2) (step 2) and the [WebLogo](https://weblogo.threeplusone.com/) web server (sequence logos). The CNN notebook runs on Kaggle with a GPU.
+Tested with Python 3.12. External tools: [MMseqs2](https://github.com/soedinglab/MMseqs2) (step 2) and the [WebLogo](https://weblogo.threeplusone.com/) web server (sequence logos). The CNN notebooks run on Kaggle with a GPU.
 
 ## How to run
 
@@ -68,6 +68,7 @@ python 3_data_analysis/data_analysis.py
 python 4_method_validation/von_heijne/von_heijne_metrics.py
 python 4_method_validation/svm/feature_extraction.py
 python 4_method_validation/svm/feature_selection.py         # nested CV, about 1 hour
+# CNN nested CV: 4_method_validation/cnn/cnn-onehot-nested.ipynb on Kaggle
 python 5_final_models/von_heijne/von_heijne_final.py
 python 5_final_models/svm/SVM_final.py
 # CNN: 5_final_models/cnn/sigcnn_pipeline.ipynb on Kaggle
