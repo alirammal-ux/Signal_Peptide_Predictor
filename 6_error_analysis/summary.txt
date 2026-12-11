@@ -4,13 +4,17 @@ model
 von Heijne  0.677      0.689   0.742  0.715              0.850  164  74  57  1651      9.269       0.624        0.725
 SVM         0.894      0.917   0.896  0.906              0.943  198  18  23  1707      0.000       0.862        0.923
 CNN         0.913      0.923   0.923  0.923              0.957  204  17  17  1708      0.500       0.883        0.940
+ESM-2       0.967      0.981   0.959  0.970              0.978  212   4   9  1721      0.500       0.947        0.983
 
 ## 1b. Paired bootstrap of the MCC differences
-                  MCC difference  CI low  CI high  resamples with difference <= 0
-comparison                                                                       
-CNN - SVM                  0.019  -0.013    0.053                           0.136
-SVM - von Heijne           0.217   0.163    0.272                           0.000
-CNN - von Heijne           0.236   0.183    0.293                           0.000
+                    MCC difference  CI low  CI high  resamples with difference <= 0
+comparison                                                                         
+CNN - SVM                    0.019  -0.013    0.053                           0.136
+SVM - von Heijne             0.217   0.163    0.272                           0.000
+CNN - von Heijne             0.236   0.183    0.293                           0.000
+ESM-2 - CNN                  0.053   0.025    0.083                           0.000
+ESM-2 - SVM                  0.072   0.045    0.103                           0.000
+ESM-2 - von Heijne           0.289   0.240    0.344                           0.000
 
 ## 2. False positive rate of all negatives vs negatives with a transmembrane helix starting before residue 90
             FPR all negatives FP / negatives  FPR with TM helix FP / TM negatives  FPR without TM helix  share of FP with TM helix
@@ -18,22 +22,20 @@ model
 von Heijne             0.0429        74/1725             0.1887            20/106                0.0334                     0.2703
 SVM                    0.0104        18/1725             0.1132            12/106                0.0037                     0.6667
 CNN                    0.0099        17/1725             0.0566             6/106                0.0068                     0.3529
+ESM-2                  0.0023         4/1725             0.0094             1/106                0.0019                     0.2500
 
-## 2b. Kingdoms of TN, FP, TP and FN (% of the category)
-col_0          Metazoa  Fungi  Plants  Other     n
-row_0                                             
-von Heijne TN     50.6   30.0    17.1    2.2  1651
-von Heijne FP     70.3    8.1    21.6    0.0    74
-von Heijne TP     77.4    9.8    11.0    1.8   164
-von Heijne FN     84.2    3.5     5.3    7.0    57
-SVM TN            51.0   29.3    17.5    2.2  1707
-SVM FP            94.4    0.0     5.6    0.0    18
-SVM TP            79.3    8.6     9.6    2.5   198
-SVM FN            78.3    4.3     8.7    8.7    23
-CNN TN            51.2   29.2    17.4    2.2  1708
-CNN FP            76.5   11.8    11.8    0.0    17
-CNN TP            79.4    8.8     9.3    2.5   204
-CNN FN            76.5    0.0    11.8   11.8    17
+## 2b. Kingdoms of the test errors (counts; last row of each block: test proteins of the class)
+                 Metazoa  Fungi  Plants  Other  Total
+FP  von Heijne        52      6      16      0     74
+FP  SVM               17      0       1      0     18
+FP  CNN               13      2       2      0     17
+FP  ESM-2              3      1       0      0      4
+FP  test non-SP      888    501     299     37   1725
+FN  von Heijne        48      2       3      4     57
+FN  SVM               18      1       2      2     23
+FN  CNN               13      0       2      2     17
+FN  ESM-2              6      0       1      2      9
+FN  test SP          175     18      21      7    221
 
 ## 2c. Top 4 species of TN, FP, TP and FN (% of the category)
 col_0          Homo sapiens  Saccharomyces cerevisiae  Mus musculus  Arabidopsis thaliana  Other species
@@ -50,6 +52,10 @@ CNN TN                 23.9                      18.1          13.6             
 CNN FP                 35.3                       5.9          11.8                  11.8           35.3
 CNN TP                 27.5                       1.5           7.4                   1.0           62.7
 CNN FN                 29.4                       0.0           0.0                   0.0           70.6
+ESM-2 TN               24.0                      18.0          13.7                  13.5           30.9
+ESM-2 FP               25.0                       0.0           0.0                   0.0           75.0
+ESM-2 TP               27.8                       1.4           7.1                   0.9           62.7
+ESM-2 FN               22.2                       0.0           0.0                   0.0           77.8
 
 ## 3. SP length of TP and FN
                     n  median  mean  % shorter than 20  % longer than 30
@@ -60,17 +66,19 @@ SVM        TP     198    22.0  22.4               30.3               6.6
            FN      23    23.0  28.5               34.8              30.4
 CNN        TP     204    22.0  22.2               32.4               5.4
            FN      17    31.0  33.4               11.8              52.9
+ESM-2      TP     212    22.0  22.7               30.7               8.0
+           FN       9    21.0  30.9               33.3              33.3
 
 ## 3b. Composition of the first 40 residues: FN - TP (largest differences)
-   von Heijne    SVM    CNN
-A      -0.064 -0.028 -0.016
-L      -0.040 -0.025  0.017
-R      -0.010  0.019  0.033
-I       0.031 -0.001 -0.012
-V       0.002 -0.017 -0.030
-P      -0.019  0.027  0.019
-F       0.021  0.006  0.013
-K       0.019  0.005  0.000
+   von Heijne    SVM    CNN  ESM-2
+P      -0.019  0.027  0.019  0.080
+A      -0.064 -0.028 -0.016 -0.051
+L      -0.040 -0.025  0.017 -0.045
+R      -0.010  0.019  0.033  0.040
+I       0.031 -0.001 -0.012 -0.003
+V       0.002 -0.017 -0.030 -0.025
+F       0.021  0.006  0.013  0.012
+K       0.019  0.005  0.000 -0.000
 
 ## 3c. Composition of the first 40 residues by physico-chemical group
                nonpolar  aromatic  polar  positive  negative
@@ -80,6 +88,8 @@ SVM TP            0.558     0.077  0.211     0.087     0.067
 SVM FN            0.525     0.090  0.207     0.116     0.062
 CNN TP            0.557     0.078  0.211     0.087     0.067
 CNN FN            0.534     0.087  0.201     0.122     0.056
+ESM-2 TP          0.556     0.077  0.211     0.088     0.067
+ESM-2 FN          0.519     0.103  0.200     0.128     0.050
 
 ## 3d. The 3 most important SVM features (Random Forest ranking) in SVM TP and FN
                     n  median   mean
@@ -93,3 +103,21 @@ max_kd     TP     198   3.500  3.487
 
 ## 3e. von Heijne cleavage regions written for WebLogo
 FN: 57 sequences, all the other SPs (training set and test TP): 1047 sequences
+
+## 4. ESM-2 test errors placed on the t-SNE map of layer 33
+FN 9, FP 4 (1 with an N-terminal TM helix)
+           error  tsne_1  tsne_2  SP share of 15 nearest training proteins
+UniprotID                                                                 
+A0A7J6K7I9    FN  66.562 -12.803                                      0.00
+I6S7G5        FN  67.272  14.509                                      0.00
+O46432        FN -49.393 -38.434                                      0.93
+O96935        FN  49.128  31.156                                      0.00
+P86929        FN  64.132  -4.915                                      0.00
+Q63415        FN -52.068 -37.772                                      0.93
+Q84V39        FN -28.546 -51.300                                      0.80
+Q8NAC3        FN  -5.605 -51.096                                      0.00
+Q8TAL6        FN -28.207 -65.722                                      1.00
+O08590        FP  47.592   5.630                                      0.00
+P0DYC3        FP -24.526 -54.032                                      1.00
+Q6P4Q7        FP -13.916 -44.163                                      0.20
+Q9VB46        FP -37.062 -54.815                                      1.00

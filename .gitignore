@@ -17,3 +17,8 @@ nohup.out
 .vscode/
 
 DECISIONS.md
+
+# ESM embeddings (847 MB, over the GitHub limit)
+4_method_validation/esm/embeddings/mean_embeddings.npy
+4_method_validation/esm/model_b/layer_means_check.npy
+5_final_models/esm/layer_means_check.npy

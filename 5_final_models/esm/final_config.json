@@ -1,0 +1,21 @@
+{
+  "layer": 33,
+  "config": 4,
+  "d": 128,
+  "p": 0.2,
+  "lr": 0.001,
+  "weight_decay": 0.01,
+  "batch_size": 32,
+  "n_epochs": 6,
+  "cv_best_epochs": [
+    7,
+    2,
+    10,
+    6,
+    2
+  ],
+  "cv_mcc": 0.9821755061053791,
+  "seed": 0,
+  "n_parameters": 328321,
+  "n_training": 7782
+}

@@ -1,0 +1,36 @@
+7782 training proteins (883 SP), out-of-fold predictions of the nested cross-validations
+
+MCC per outer fold
+                 A       B     CNN   B - A
+outer fold                                
+1           0.9655  0.9625  0.9158 -0.0030
+2           0.9521  0.9714  0.8605  0.0193
+3           0.9745  0.9810  0.8551  0.0065
+4           0.9678  0.9742  0.8948  0.0063
+5           0.9681  0.9811  0.8500  0.0130
+mean ± SD (ddof=0): A 0.9656 ± 0.0074, B 0.9740 ± 0.0069
+
+Model B against model A, paired bootstrap (2000 resamples, seed 0)
+                              A       B   B - A  95% CI low  95% CI high
+metric                                                                  
+MCC                      0.9656  0.9739  0.0084      0.0016       0.0156
+recall                   0.9717  0.9819  0.0102      0.0033       0.0185
+FPR                      0.0042  0.0036 -0.0006     -0.0019       0.0007
+FPR, early-TM negatives  0.0069  0.0092  0.0023     -0.0048       0.0111
+
+rule 1, out-of-fold MCC of B higher than A: yes (+0.0084)
+rule 2, 95% interval excludes zero: yes (+0.0016 to +0.0156)
+VERDICT: model B is adopted
+
+Descriptive (not part of the rule)
+errors: A 54, B 41, both 31, only A 23, only B 10
+H1, FPR on the 436 early-TM negatives: A 0.0069, B 0.0092, CNN 0.0665
+H2, recall on the 81 SPs longer than 30 residues: A 0.9383, B 0.9259, CNN 0.5556
+
+Model B against the one-hot CNN
+                            CNN       B  B - CNN  95% CI low  95% CI high
+metric                                                                   
+MCC                      0.8739  0.9739   0.1000      0.0836       0.1177
+recall                   0.8743  0.9819   0.1076      0.0868       0.1291
+FPR                      0.0122  0.0036  -0.0086     -0.0110      -0.0061
+FPR, early-TM negatives  0.0665  0.0092  -0.0573     -0.0827      -0.0331

@@ -1,0 +1,1 @@
+{"repos": [{"repoId": "facebook/esm2_t33_650M_UR50D", "repoType": "model", "commitHash": "08e4846e537177426273712802403f7ba8261b6c", "filePaths": ["vocab.txt", "tokenizer_config.json", "model.safetensors", "special_tokens_map.json", "config.json"]}]}

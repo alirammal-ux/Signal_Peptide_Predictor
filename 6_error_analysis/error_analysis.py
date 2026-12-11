@@ -1,16 +1,18 @@
-"""Error analysis of the three final models (von Heijne, SVM, CNN) on the test set.
+"""Error analysis of the four final models (von Heijne, SVM, CNN, ESM-2) on the test set.
 
     python3 6_error_analysis/error_analysis.py
 
 1. Benchmark: metrics, 95% bootstrap intervals of the MCC, confusion matrices, score distributions.
 2. False positives: effect of an N-terminal transmembrane helix, kingdoms and species of the errors.
 3. False negatives: SP length, N-terminal composition, the most important SVM features, cleavage region (von Heijne).
+4. ESM-2 embedding space: the test errors of ESM-2 on the t-SNE map of its layer 33.
 
 Reads 5_final_models/*/test_predictions.csv (UniprotID, true_class, pred_class, scores), data/Cleaned_merged_dataset.tsv,
-data/merged.fasta, data/svm_features.csv and the feature ranking in 5_final_models/svm/SVM_performance.txt.
+data/merged.fasta, data/svm_features.csv, the feature ranking in 5_final_models/svm/SVM_performance.txt and the
+t-SNE coordinates in 5_final_models/esm/tsne/tsne_layer33.csv.
 Writes:
     6_error_analysis/figures/*.png       the figures
-    6_error_analysis/metrics.tsv         test-set metrics of the three models
+    6_error_analysis/metrics.tsv         test-set metrics of the four models
     6_error_analysis/summary.txt         every number quoted in the README
     6_error_analysis/weblogo/cleavage_region_{FN,positive}.txt   input of the WebLogo server (logos made by hand)
 """
@@ -25,6 +27,7 @@ import numpy as np
 import pandas as pd
 from sklearn.metrics import (balanced_accuracy_score, confusion_matrix, f1_score, matthews_corrcoef,
                              precision_score, recall_score)
+from sklearn.neighbors import NearestNeighbors
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -33,9 +36,11 @@ MODELS_DIR = ROOT / '5_final_models'
 FIG_DIR = HERE / 'figures'
 LOGO_DIR = HERE / 'weblogo'
 
-MODELS = ['von Heijne', 'SVM', 'CNN']
-FOLDERS = {'von Heijne': 'von_heijne', 'SVM': 'svm', 'CNN': 'cnn'}
-SCORE_NAMES = {'von Heijne': 'PSWM score', 'SVM': 'SVM decision function', 'CNN': 'CNN probability'}
+MODELS = ['von Heijne', 'SVM', 'CNN', 'ESM-2']
+FOLDERS = {'von Heijne': 'von_heijne', 'SVM': 'svm', 'CNN': 'cnn', 'ESM-2': 'esm'}
+SCORE_NAMES = {'von Heijne': 'PSWM score', 'SVM': 'SVM decision function', 'CNN': 'CNN probability',
+               'ESM-2': 'ESM-2 model probability'}
+TSNE = MODELS_DIR / 'esm' / 'tsne' / 'tsne_layer33.csv'          # map of tsne_layer.py, all proteins
 AA = 'ACDEFGHIKLMNPQRSTVWY'
 AA_GROUPS = {'nonpolar': 'GAVLIMP', 'aromatic': 'FWY', 'polar': 'STCNQ', 'positive': 'KRH', 'negative': 'DE'}
 KINGDOMS = ['Metazoa', 'Fungi', 'Plants', 'Other']
@@ -50,8 +55,6 @@ CLASS_COLORS = {'SP': '#257de0', 'non-SP': '#f47230'}
 TP_COLOR, FN_COLOR = '#257de0', '#ec4647'           # correctly found SPs vs missed SPs
 CONTEXT_COLOR = '#a6a6a6'
 TM_COLOR = '#f47230'                                # negatives with an N-terminal transmembrane helix
-KINGDOM_COLORS = {'Metazoa': '#6a4ce2', 'Fungi': '#ee7fac', 'Plants': '#008a17', 'Other': '#a6a6a6'}
-KINGDOM_TEXT = {'Metazoa': 'white', 'Fungi': '#0b0b0b', 'Plants': 'white', 'Other': '#0b0b0b'}
 INK, INK_2 = '#191919', '#666666'
 BLUES = matplotlib.colors.LinearSegmentedColormap.from_list('blues', ['#ffffff', '#cce3fd', '#6aabf1', '#2370cd', '#0e3d7e'])
 
@@ -148,7 +151,7 @@ sequences = read_fasta(DATA / 'merged.fasta')
 features = pd.read_csv(DATA / 'svm_features.csv').set_index('id')
 
 thresholds = {'von Heijne': float(pd.read_csv(MODELS_DIR / 'von_heijne' / 'test_metrics.csv')['threshold'].iloc[0]),
-              'SVM': 0.0, 'CNN': 0.5}
+              'SVM': 0.0, 'CNN': 0.5, 'ESM-2': 0.5}
 pred = {}
 for m in MODELS:
     df = pd.read_csv(MODELS_DIR / FOLDERS[m] / 'test_predictions.csv').set_index('UniprotID').sort_index()
@@ -156,7 +159,7 @@ for m in MODELS:
                                 (df.true_class == 0) & (df.pred_class == 1)], ['TP', 'TN', 'FP'], 'FN')
     pred[m] = df
 ids = pred['SVM'].index
-assert all(pred[m].index.equals(ids) for m in MODELS), 'the three models must predict the same test proteins'
+assert all(pred[m].index.equals(ids) for m in MODELS), 'the models must predict the same test proteins'
 y = pred['SVM']['true_class'].to_numpy()
 
 # ---------------------------------------------------------------- 1. benchmark
@@ -179,14 +182,15 @@ report(f'1. Test-set metrics (n = {len(y)}: {int(y.sum())} SP, {int((y == 0).sum
        f'MCC interval: 95% bootstrap, {N_BOOT} resamples)', metrics.round(3))
 
 diffs = []
-for a, b in [('CNN', 'SVM'), ('SVM', 'von Heijne'), ('CNN', 'von Heijne')]:
+for a, b in [('CNN', 'SVM'), ('SVM', 'von Heijne'), ('CNN', 'von Heijne'),
+             ('ESM-2', 'CNN'), ('ESM-2', 'SVM'), ('ESM-2', 'von Heijne')]:
     d = boot[a] - boot[b]
     diffs.append({'comparison': f'{a} - {b}', 'MCC difference': metrics.loc[a, 'MCC'] - metrics.loc[b, 'MCC'],
                   'CI low': np.percentile(d, 2.5), 'CI high': np.percentile(d, 97.5),
                   'resamples with difference <= 0': (d <= 0).mean()})
 report('1b. Paired bootstrap of the MCC differences', pd.DataFrame(diffs).set_index('comparison').round(3))
 
-fig, ax = plt.subplots(figsize=(7, 2.0))
+fig, ax = plt.subplots(figsize=(7, 0.5 + 0.5 * len(MODELS)))
 ys = np.arange(len(MODELS))
 ax.hlines(ys, metrics['MCC_CI_low'], metrics['MCC_CI_high'], color=INK_2, linewidth=2)
 ax.scatter(metrics['MCC'], ys, s=60, color=INK, edgecolor='white', linewidth=2, zorder=3)
@@ -198,10 +202,10 @@ ax.grid(axis='x')
 ax.grid(axis='y', visible=False)
 ax.tick_params(axis='y', length=0)
 ax.set_xlabel('MCC on the test set (95% bootstrap interval)')
-ax.set_title('Matthews correlation coefficient of the three models')
+ax.set_title('Matthews correlation coefficient of the four models')
 save(fig, 'benchmark_mcc')
 
-fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+fig, axes = plt.subplots(1, len(MODELS), figsize=(3.7 * len(MODELS), 3.4))
 for ax, m in zip(axes, MODELS):
     cm = confusion_matrix(pred[m]['true_class'], pred[m]['pred_class'])
     rates = cm / cm.sum(axis=1, keepdims=True)
@@ -222,7 +226,7 @@ fig.suptitle('Confusion matrices on the test set (colour: % of the true class)',
 fig.tight_layout()
 save(fig, 'confusion_matrices')
 
-fig, axes = plt.subplots(1, 3, figsize=(11, 3.4))
+fig, axes = plt.subplots(1, len(MODELS), figsize=(3.7 * len(MODELS), 3.4))
 for ax, m in zip(axes, MODELS):
     df = pred[m]
     bins = np.linspace(df['scores'].min(), df['scores'].max(), 41)
@@ -258,7 +262,7 @@ fpr = pd.DataFrame(rows).set_index('model')
 report('2. False positive rate of all negatives vs negatives with a transmembrane helix starting before residue 90',
        fpr.round(4))
 
-fig, ax = plt.subplots(figsize=(7, 2.4))
+fig, ax = plt.subplots(figsize=(7, 0.9 + 0.5 * len(MODELS)))
 ax.hlines(ys, fpr['FPR all negatives'], fpr['FPR with TM helix'], color='#e7e7e7', linewidth=3)
 ax.scatter(fpr['FPR all negatives'], ys, s=60, color=CONTEXT_COLOR, edgecolor='white', linewidth=2, zorder=3,
            label=f'all negatives (n = {int(neg.sum())})')
@@ -281,36 +285,44 @@ ax.set_title('An N-terminal transmembrane helix raises the false positive rate')
 ax.legend(loc='upper center', bbox_to_anchor=(0.5, -0.3), ncol=2)
 save(fig, 'fpr_tm_helix')
 
-cats = ['TN', 'FP', 'TP', 'FN']
-fig, axes = plt.subplots(1, 3, figsize=(12, 3.0))
+# kingdoms of the errors, as counts: too few errors for a test, the figure is only descriptive
+kingdom = data.loc[ids, 'kingdom'].to_numpy()
+fig, axes = plt.subplots(1, 2, figsize=(11, 3.3))
 kingdom_tables = []
-for ax, m in zip(axes, MODELS):
-    kingdom = data.loc[ids, 'kingdom'].to_numpy()
-    tab = pd.crosstab(pred[m]['category'].to_numpy(), kingdom).reindex(index=cats, columns=KINGDOMS, fill_value=0)
-    pct = 100 * tab.div(tab.sum(axis=1), axis=0)
-    kingdom_tables.append(pct.round(1).assign(n=tab.sum(axis=1)).rename(index=lambda c: f'{m} {c}'))
-    left = np.zeros(len(cats))
-    for k in KINGDOMS:
-        vals = pct[k].to_numpy()
-        ax.barh(range(len(cats)), vals, left=left, height=0.62, color=KINGDOM_COLORS[k], edgecolor='white', linewidth=1.5, label=k)
-        for yv, (v, l) in enumerate(zip(vals, left)):
-            if v >= 12:
-                ax.text(l + v / 2, yv, f'{v:.0f}%', ha='center', va='center', fontsize=8, color=KINGDOM_TEXT[k])
-        left += vals
-    ax.set_yticks(range(len(cats)), [f'{c} (n = {tab.loc[c].sum()})' for c in cats])
-    ax.set_xlim(0, 100)
-    ax.invert_yaxis()
+for ax, (cat, title, cls, cls_name) in zip(axes, [('FP', 'False positives', 0, 'non-SP'),
+                                                  ('FN', 'Missed SPs (false negatives)', 1, 'SP')]):
+    tab = pd.DataFrame({m: pd.Series(kingdom[pred[m]['category'].to_numpy() == cat]).value_counts() for m in MODELS})
+    tab = tab.T.reindex(index=MODELS, columns=KINGDOMS).fillna(0).astype(int)
+    tab['Total'] = tab.sum(axis=1)
+    n_test = pd.Series(kingdom[y == cls]).value_counts().reindex(KINGDOMS, fill_value=0)
+    n_test['Total'] = n_test.sum()
+    vmax = max(tab[KINGDOMS].to_numpy().max(), 1)
+    for i, m in enumerate(MODELS):
+        for j, k in enumerate(tab.columns):
+            v = tab.loc[m, k]
+            shade = 'white' if k == 'Total' else BLUES(0.35 * v / vmax)
+            ax.add_patch(matplotlib.patches.Rectangle((j, i), 1, 1, facecolor=shade, edgecolor='#e7e7e7', linewidth=0.8))
+            ax.text(j + 0.5, i + 0.5, str(v), ha='center', va='center', fontsize=10.5, color=INK,
+                    fontweight='semibold' if k == 'Total' else 'normal')
+    ax.set_xlim(0, len(tab.columns))
+    ax.set_ylim(len(MODELS), 0)
+    ax.xaxis.tick_top()
+    ax.set_xticks(np.arange(len(tab.columns)) + 0.5, [f'{k}\nn = {n_test[k]:,}' for k in tab.columns])
+    ax.set_yticks(np.arange(len(MODELS)) + 0.5, MODELS)
+    ax.tick_params(length=0)
     ax.grid(False)
-    ax.spines['left'].set_visible(False)
-    ax.tick_params(axis='y', length=0)
-    ax.set_xlabel('% of the category')
-    ax.set_title(m)
-handles, labels = axes[0].get_legend_handles_labels()
-fig.legend(handles, labels, loc='upper center', ncol=4, bbox_to_anchor=(0.5, 1.08))
-fig.tight_layout()
+    for spine in ax.spines.values():
+        spine.set_visible(False)
+    ax.set_title(title, pad=34)
+    kingdom_tables.append(pd.concat([tab, n_test.to_frame(f'test {cls_name}').T]).rename(index=lambda r: f'{cat}  {r}'))
+fig.text(0.5, -0.04, 'Numbers of test proteins. n: test non-SP proteins of the kingdom (false positives), test SPs of the kingdom (missed SPs).',
+         ha='center', fontsize=9, color=INK_2)
+fig.tight_layout(w_pad=3)
 save(fig, 'errors_by_kingdom')
-report('2b. Kingdoms of TN, FP, TP and FN (% of the category)', pd.concat(kingdom_tables))
+report('2b. Kingdoms of the test errors (counts; last row of each block: test proteins of the class)',
+       pd.concat(kingdom_tables))
 
+cats = ['TN', 'FP', 'TP', 'FN']
 top = data.loc[ids, 'organism_name'].value_counts().head(TOP_SPECIES).index
 species = data.loc[ids, 'organism_name'].where(data.loc[ids, 'organism_name'].isin(top), 'Other species').to_numpy()
 species_tables = []
@@ -331,7 +343,7 @@ for m in MODELS:
                      '% shorter than 20': 100 * (v < 20).mean(), '% longer than 30': 100 * (v > 30).mean()})
 report('3. SP length of TP and FN', pd.DataFrame(rows).set_index(['model', 'group']).round(1))
 
-fig, ax = plt.subplots(figsize=(7, 3.6))
+fig, ax = plt.subplots(figsize=(7, 1.2 * len(MODELS)))
 groups, labels, colors = [], [], []
 for m in MODELS:
     for c, color in [('TP', TP_COLOR), ('FN', FN_COLOR)]:
@@ -357,7 +369,7 @@ report(f'3b. Composition of the first {N_TERM} residues: FN - TP (largest differ
 report(f'3c. Composition of the first {N_TERM} residues by physico-chemical group', pd.DataFrame(group_rows).round(3))
 
 order = [aa for g in AA_GROUPS.values() for aa in g]
-fig, axes = plt.subplots(3, 1, figsize=(11, 7.2), sharex=True, sharey=True)
+fig, axes = plt.subplots(len(MODELS), 1, figsize=(11, 2.4 * len(MODELS)), sharex=True, sharey=True)
 xs = np.arange(len(order))
 for ax, m in zip(axes, MODELS):
     ax.vlines(xs, comp_df.loc[order, (m, 'TP')], comp_df.loc[order, (m, 'FN')], color='#e7e7e7', linewidth=3)
@@ -410,6 +422,41 @@ with open(LOGO_DIR / 'cleavage_region_FN.txt', 'w') as f_fn, open(LOGO_DIR / 'cl
         print(seq[c - 13:c + 2], file=f_fn if name in vh_fn else f_pos)    # positions -13 to +2
 report('3e. von Heijne cleavage regions written for WebLogo',
        f'FN: {len(vh_fn)} sequences, all the other SPs (training set and test TP): {len(sp_ids) - len(vh_fn)} sequences')
+
+# ---------------------------------------------------------------- 4. ESM-2 embedding space
+# t-SNE map of the mean embedding of ESM-2 layer 33 (5_final_models/esm/tsne/tsne_layer.py, all 9728 proteins; no label used)
+tsne = pd.read_csv(TSNE).set_index('UniprotID')
+train_map = tsne[tsne['fold'] != -1]
+fig, ax = plt.subplots(figsize=(7, 5.6))
+for label, cls in (('non-SP', 0), ('SP', 1)):                              # training proteins as the background
+    s = train_map[train_map['class'] == cls]
+    ax.scatter(s['tsne_1'], s['tsne_2'], s=4, color=CLASS_COLORS[label], alpha=0.45, linewidth=0)
+cat = pred['ESM-2']['category']
+fn_xy, fp_xy = tsne.loc[cat.index[cat == 'FN']], tsne.loc[cat.index[cat == 'FP']]
+ax.scatter(fn_xy['tsne_1'], fn_xy['tsne_2'], s=60, color=FN_COLOR, edgecolor=INK, linewidth=1.0, zorder=3)
+ax.scatter(fp_xy['tsne_1'], fp_xy['tsne_2'], s=70, color='white', marker='x', linewidth=4.0, zorder=3)   # white halo
+ax.scatter(fp_xy['tsne_1'], fp_xy['tsne_2'], s=70, color=INK, marker='x', linewidth=2.0, zorder=4)
+ax.set_xticks([]); ax.set_yticks([])
+ax.grid(False)
+for spine in ax.spines.values():
+    spine.set_visible(True)
+ax.set_xlabel('t-SNE 1'); ax.set_ylabel('t-SNE 2')
+ax.set_title('ESM-2 test errors on the t-SNE map of its layer 33')
+Line2D = matplotlib.lines.Line2D
+ax.legend(handles=[Line2D([], [], marker='o', ls='', color=CLASS_COLORS['non-SP'], alpha=0.8, markersize=5, label='training non-SP'),
+                   Line2D([], [], marker='o', ls='', color=CLASS_COLORS['SP'], alpha=0.8, markersize=5, label='training SP'),
+                   Line2D([], [], marker='o', ls='', color=FN_COLOR, markeredgecolor=INK, markersize=8, label=f'test SP missed ({len(fn_xy)})'),
+                   Line2D([], [], marker='x', ls='', color=INK, markeredgewidth=2.0, markersize=8, label=f'test false positive ({len(fp_xy)})')],
+          loc='upper center', bbox_to_anchor=(0.5, -0.08), ncol=4, handletextpad=0.2, columnspacing=1.2)
+save(fig, 'tsne_test_errors')
+fp_tm = int(tm[cat.to_numpy() == 'FP'].sum())
+errors = pd.concat([fn_xy.assign(error='FN'), fp_xy.assign(error='FP')])[['error', 'tsne_1', 'tsne_2']]
+K_NEIGHBOURS = 15                                      # SP share among the nearest training proteins on the map
+nn = NearestNeighbors(n_neighbors=K_NEIGHBOURS).fit(train_map[['tsne_1', 'tsne_2']].to_numpy())
+_, idx = nn.kneighbors(errors[['tsne_1', 'tsne_2']].to_numpy())
+errors[f'SP share of {K_NEIGHBOURS} nearest training proteins'] = train_map['class'].to_numpy()[idx].mean(axis=1).round(2)
+report('4. ESM-2 test errors placed on the t-SNE map of layer 33',
+       f'FN {len(fn_xy)}, FP {len(fp_xy)} ({fp_tm} with an N-terminal TM helix)\n{errors.to_string()}')
 
 (HERE / 'summary.txt').write_text('\n'.join(summary))
 print(f'figures written to {FIG_DIR}')

@@ -1,0 +1,32 @@
+7782 training proteins (883 SP), 34 hidden states of 1280 dimensions
+outer fold 1: layer 33, C 0.1   inner MCC 0.9745 | test fold MCC 0.9655, recall 0.983, FPR 0.0058 | 130 s
+outer fold 2: layer 32, C 1     inner MCC 0.9747 | test fold MCC 0.9521, recall 0.955, FPR 0.0051 | 268 s
+outer fold 3: layer 30, C 0.01  inner MCC 0.9682 | test fold MCC 0.9745, recall 0.983, FPR 0.0036 | 400 s
+outer fold 4: layer 29, C 0.01  inner MCC 0.9706 | test fold MCC 0.9678, recall 0.966, FPR 0.0029 | 528 s
+outer fold 5: layer 33, C 0.01  inner MCC 0.9721 | test fold MCC 0.9681, recall 0.972, FPR 0.0036 | 655 s
+
+MCC 0.9656 ± 0.0074 (mean ± SD over the 5 outer folds), 0.9656 pooled
+pooled: TP 858, FP 29, FN 25, TN 6870; recall 0.9717, FPR 0.0042
+FPR on the 436 negatives with an early transmembrane helix: 0.0069; on the other negatives: 0.0040
+inner-CV MCC minus test-fold MCC: +0.0064 on average
+
+ fold    mcc  inner_cv_mcc  recall    fpr  layer    C
+    1 0.9655        0.9745  0.9831 0.0058     33 0.10
+    2 0.9521        0.9747  0.9548 0.0051     32 1.00
+    3 0.9745        0.9682  0.9830 0.0036     30 0.01
+    4 0.9678        0.9706  0.9659 0.0029     29 0.01
+    5 0.9681        0.9721  0.9718 0.0036     33 0.01
+
+Descriptive comparison on the same outer folds (MCC):
+      model A    CNN    SVM  A - CNN  A - SVM
+fold                                         
+1       0.965  0.916  0.865    0.050    0.100
+2       0.952  0.860  0.843    0.092    0.109
+3       0.975  0.855  0.858    0.119    0.117
+4       0.968  0.895  0.863    0.073    0.105
+5       0.968  0.850  0.844    0.118    0.124
+pooled MCC, model A - CNN: +0.0917 (95% paired bootstrap, 2000 resamples: +0.0744 to +0.1102)
+H1, FPR on the early-TM negatives: model A 0.0069, CNN 0.0665
+H2, recall on the 81 SPs longer than 30 residues: model A 0.9383, CNN 0.5556
+
+total time 656 s
