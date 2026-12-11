@@ -91,6 +91,9 @@ python 5_final_models/draw_model_diagrams.py
 python 6_error_analysis/error_analysis.py
 ```
 
-## Authors
+## Credits
 
-Group 1: Piccoli V., Rammal A., Acazi D., Zarcone P., Giavatto L. I.
+This repository is a fork of the group project [Valentina-Piccoli/LB2_project_Group_1](https://github.com/Valentina-Piccoli/LB2_project_Group_1).
+
+- **Original project** (data collection and preparation, data analysis, von Heijne, SVM, CNN, report): Group 1, Piccoli V., Rammal A., Acazi D., Zarcone P., Giavatto L. I.
+- **ESM-2 model, nested cross-validation of the CNN and reorganisation of the repository**: Rammal A.
