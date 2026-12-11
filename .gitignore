@@ -22,3 +22,14 @@ DECISIONS.md
 4_method_validation/esm/embeddings/mean_embeddings.npy
 4_method_validation/esm/model_b/layer_means_check.npy
 5_final_models/esm/layer_means_check.npy
+
+# LaTeX build files (sources in docs/latex, PDFs copied to docs/)
+docs/latex/*.aux
+docs/latex/*.bbl
+docs/latex/*.blg
+docs/latex/*.fdb_latexmk
+docs/latex/*.fls
+docs/latex/*.out
+docs/latex/*.toc
+docs/latex/*.synctex.gz
+docs/latex/*.pdf

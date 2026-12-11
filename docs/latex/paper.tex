@@ -1,0 +1,541 @@
+% Signal peptide prediction: main paper.
+% Build (from this folder):  latexmk -pdf paper.tex, then copy paper.pdf to ../SignalPEP.pdf
+% Figures are read from the repository folders (graphicspath below).
+\documentclass[10pt,twocolumn,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,top=1.7cm,bottom=1.9cm,left=1.6cm,right=1.6cm,columnsep=0.6cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{dblfloatfix}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../../}}
+
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus 0.4ex minus 0.2ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus 0.3ex minus 0.2ex}{0.5ex}
+\setlength{\bibsep}{1.5pt}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+
+\newcommand{\fprtm}{\mathrm{FPR}_{\mathrm{TM}}}
+\newcommand{\supp}[1]{Supplementary #1}
+
+\hypersetup{
+  pdftitle={Signal peptide prediction in eukaryotic proteins: from a position weight matrix to protein language model embeddings},
+  pdfauthor={Giavatto I. L., Piccoli V., Rammal A., Acazi D., Zarcone P.}
+}
+
+\begin{document}
+
+\twocolumn[
+\begin{@twocolumnfalse}
+\begin{center}
+{\LARGE\bfseries Signal peptide prediction in eukaryotic proteins:\\[2pt]
+from a position weight matrix to protein language model embeddings\par}
+\vspace{8pt}
+{\large Isabelle Luna Giavatto, Valentina Piccoli, Ali Rammal\textsuperscript{*}, Davide Acazi and Paolo Zarcone\par}
+\vspace{3pt}
+{\small Laboratory of Bioinformatics 2, Master's Degree in Bioinformatics, University of Bologna, Italy\par}
+\vspace{2pt}
+{\footnotesize\textsuperscript{*}The original study (data, data analysis, von Heijne method, SVM, CNN) is the work of all authors;
+A.~Rammal added the ESM-2 model, the nested cross-validation of the CNN and this revision.\par}
+\end{center}
+\vspace{4pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{-2pt}
+\small
+\noindent\textbf{Motivation:} Signal peptides (SPs) are short N-terminal sequences that direct proteins to the secretory
+pathway. Predicting them from sequence is an old problem, but N-terminal transmembrane (TM) helices, whose hydrophobic
+core resembles that of an SP, remain the main source of false positives.
+
+\noindent\textbf{Results:} We compare four predictors trained on the same 7782 non-redundant eukaryotic proteins and
+evaluated once on an independent benchmark set of 1946 proteins: a von Heijne position-specific weight matrix, a support
+vector machine on 37 N-terminal features, a convolutional neural network (CNN) on one-hot sequences and a small CNN on the
+per-residue embeddings of the frozen protein language model ESM-2 (650 million parameters). All learned models are assessed
+by nested cross-validation, and the ESM-2 classifier is chosen by a rule written before the results. In nested
+cross-validation the ESM-2 model reaches a Matthews correlation coefficient (MCC) of $0.974 \pm 0.007$, against
+$0.875 \pm 0.026$ for the one-hot CNN and $0.855 \pm 0.009$ for the SVM. On the benchmark set it reaches MCC 0.967
+(95\% CI 0.947--0.983), with 4 false positives and 9 missed SPs, against 0.913 for the one-hot CNN, 0.894 for the SVM and
+0.677 for the weight matrix; the gain over the one-hot CNN is $+0.053$ (paired bootstrap 95\% CI $+0.025$ to $+0.083$). On
+the 106 benchmark proteins with an N-terminal TM helix, the false positive rate falls from 5.7\% (one-hot CNN) to 0.9\%
+(1 protein). A linear model on the mean ESM-2 embedding already outperforms the one-hot CNN, so most of the gain comes from
+the representation, not from the classifier.
+
+\noindent\textbf{Availability:} code, data, trained models and figures:
+\url{https://github.com/alirammal-ux/Signal_Peptide_Predictor} (a fork of
+\url{https://github.com/Valentina-Piccoli/LB2_project_Group_1}).
+
+\noindent\textbf{Supplementary information:} \texttt{docs/supplementary\_materials.pdf} in the repository.
+
+\vspace{2pt}
+\noindent\rule{\textwidth}{0.4pt}
+\vspace{6pt}
+\end{@twocolumnfalse}
+]
+
+\section{Introduction}
+
+Signal peptides are N-terminal sequences, usually 15--30 residues long, that target newly synthesised proteins to the
+endoplasmic reticulum and the secretory pathway, where a signal peptidase cleaves them
+\citep{blobel2000,vonheijne1990}. They share a tripartite structure rather than a sequence motif: a positively charged
+n-region, a hydrophobic h-region of 7--15 residues and a polar c-region ending with small residues at positions $-3$ and
+$-1$ from the cleavage site (the ``A-x-A'' motif) \citep{vonheijne1990,owji2018}. Because experimental annotation is slow
+and costly, SPs are predicted from sequence, both to annotate proteomes and to design secreted proteins \citep{owji2018}.
+
+The first predictors scored the cleavage region with a position-specific weight matrix \citep{vonheijne1986}; later
+methods used neural networks, hidden Markov models and support vector machines on hand-crafted features, and deep
+learning methods such as DeepSig \citep{savojardo2018} learn the features from the sequence. Their main difficulty is the
+N-terminal transmembrane (TM) helix: a hydrophobic segment near the N-terminus looks like an h-region, and SignalP~4.0
+had to be trained explicitly on TM proteins to separate the two \citep{petersen2011}.
+
+Protein language models offer a different representation. ESM-2 is a transformer trained to predict masked residues on
+tens of millions of unlabelled sequences; its per-residue hidden states encode the context of each residue and much of
+the structure of the protein \citep{lin2023}. SignalP~6.0 builds on such a model \citep{teufel2022}. Whether a
+representation like this helps with SPs, and in particular with TM helices, can be measured directly.
+
+Here we compare four predictors of increasing complexity under one protocol: the same data, the same cross-validation
+folds and the same benchmark set, used once. The first three (a von Heijne weight matrix, an SVM and a one-hot CNN) were
+developed in the original version of this study; the fourth uses ESM-2 embeddings, and is described in more detail. Our
+contributions are: (i) nested cross-validation estimates for all learned models, so that the comparison is not biased by
+hyperparameter tuning; (ii) an ESM-2 predictor whose classifier was chosen by a rule fixed before the results; (iii) an
+error analysis of the four models focused on TM helices and long SPs. Figure~\ref{fig:overview} summarises the four
+predictors.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{5_final_models/models_overview.png}
+\caption{The four final predictors: input (grey or purple), model (blue), decision rule (orange) and MCC on the
+benchmark set. The von Heijne matrix scores the best 15-residue window of the first 90 residues; the SVM reads 37
+features of the N-terminus; the one-hot CNN reads the first 120 residues; the ESM-2 model reads the embeddings of the
+last ESM-2 layer for the first 100 residues, computed by the frozen language model.}
+\label{fig:overview}
+\end{figure*}
+
+\section{Methods}
+
+\subsection{Dataset}
+
+Proteins were downloaded from UniProtKB/Swiss-Prot \citep{uniprot2025} through its REST API (September 2026). Both sets
+contain reviewed, non-fragment eukaryotic proteins of at least 40 residues with evidence at protein level. The
+\emph{positive set} holds proteins with an experimentally verified SP that starts at residue 1, is at least 14 residues
+long and is cleaved (2961 proteins). The \emph{negative set} holds proteins with no SP at any evidence level and an
+experimentally verified localisation in the cytosol, nucleus, mitochondrion, plastid, peroxisome or cell membrane, and
+never annotated in the endoplasmic reticulum, Golgi apparatus, extracellular space or as secreted (19\,594 proteins). For
+each negative protein we record whether a TM helix starts before residue 90 (``N-terminal TM helix'').
+
+Redundancy was removed separately in the two sets with MMseqs2 \citep{steinegger2017} (30\% identity, 40\% coverage of
+both sequences, connected-component clustering), keeping one representative per cluster. The 9728 representatives were
+split into a training set (80\%) and a benchmark set (20\%), and the training set into five folds, all stratified by class
+(seed 42; Table~\ref{tab:data}). Each fold holds 176--177 SPs and 1379--1380 non-SP proteins.
+
+\begin{table}[t]
+\centering
+\caption{Dataset. TM: negative proteins with a TM helix starting before residue 90.}
+\label{tab:data}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & SP & non-SP & Total \\
+\midrule
+Downloaded & 2961 & 19\,594 & 22\,555 \\
+Non-redundant (MMseqs2) & 1104 & 8624 & 9728 \\
+\quad Training set, folds 1--5 & 883 & 6899 & 7782 \\
+\quad Benchmark set & 221 & 1725 & 1946 \\
+\midrule
+N-terminal TM helix, training & -- & 436 & \\
+N-terminal TM helix, benchmark & -- & 106 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The SPs are 14--83 residues long (median 22, interquartile range 19--25). They are enriched in leucine (21.9\% of
+residues, 2.3 times the Swiss-Prot frequency) and alanine (14.3\%, 1.7 times) and depleted in charged and polar residues
+(D, E, N, K); the sequence logo \citep{crooks2004} shows the A-x-A motif before the cleavage site. Proteins with an SP are shorter than the
+others (median 274 against 425 residues). Metazoa make up 79\% of the SP proteins but 51\% of the negatives, and fungi 9\%
+against 28\%: a taxonomic imbalance that a model could partly exploit. The training folds and the benchmark set have the
+same length, composition and kingdom distributions (\supp{Figs S1--S6}).
+
+\subsection{Evaluation protocol}
+\label{sec:protocol}
+
+\textbf{Benchmark set.} The benchmark set was not used for any choice; each final model was evaluated on it once, after its
+configuration had been fixed.
+
+\textbf{Cross-validation.} The learned models (SVM, one-hot CNN, ESM-2) were assessed by nested cross-validation on the
+five training folds \citep{varma2006}. Each fold is the outer test fold once. On the other four, an inner four-fold
+cross-validation chooses the hyperparameters; the model is then retrained on the four folds with those hyperparameters and
+scored on the outer fold. The estimate therefore includes the tuning step. For the weight matrix, whose only parameter is
+the threshold, each run builds the matrix on three folds, chooses the threshold on the fourth and tests on the fifth.
+The final configuration of each model is chosen by the same search repeated on all five folds.
+
+\textbf{Metrics.} The main metric is the Matthews correlation coefficient, which uses the four cells of the confusion
+matrix and is not inflated by the 1:8 class imbalance \citep{chicco2020}:
+\begin{equation}
+\mathrm{MCC}=\frac{TP\cdot TN-FP\cdot FN}{\sqrt{(TP+FP)(TP+FN)(TN+FP)(TN+FN)}}.
+\end{equation}
+We also report precision $TP/(TP+FP)$, recall $TP/(TP+FN)$, their harmonic mean F1, the false positive rate
+$\mathrm{FPR}=FP/(FP+TN)$ and the false positive rate on the negatives with an N-terminal TM helix,
+\begin{equation}
+\fprtm = FP_{\mathrm{TM}}/N_{\mathrm{TM}},
+\end{equation}
+where $N_{\mathrm{TM}}$ is the number of those negatives and $FP_{\mathrm{TM}}$ the number predicted as SP. Accuracy is
+not reported: with 89\% negatives it is high for any model.
+
+\textbf{Uncertainty.} Confidence intervals are percentile bootstrap intervals over proteins (2000 resamples)
+\citep{efron1993}. Differences between two models are computed with a paired bootstrap: each resample draws the same
+proteins for both models. In cross-validation they are computed on the pooled out-of-fold predictions of the 7782
+training proteins.
+
+\subsection{von Heijne weight matrix}
+
+The matrix is built on the 15 residues around the cleavage site (positions $-13$ to $+2$) of the $N$ positive training
+sequences \citep{vonheijne1986}. With pseudocount 1, the frequency of amino acid $k$ at position $j$ and the weight are
+\begin{equation}
+M_{k,j}=\frac{1}{N+20}\Big(1+\sum_{i=1}^{N}\mathbf{1}[s_{i,j}=k]\Big),\qquad
+W_{k,j}=\log_2\frac{M_{k,j}}{b_k},
+\end{equation}
+where $s_{i,j}$ is the residue of sequence $i$ at position $j$ and $b_k$ the Swiss-Prot frequency of $k$. A protein is
+scored by sliding the 15-residue window over its first 90 residues and keeping the best window score,
+$\max_p \sum_{j=1}^{15} W_{x_{p+j-1},j}$. In each run the threshold maximises F1 on the validation fold; the final
+threshold is the mean of the five (9.27), applied to a matrix rebuilt on the whole training set.
+
+\subsection{Support vector machine}
+
+Each protein is described by 37 features of its N-terminus. Seventeen come from sliding-window
+profiles of nine AAindex scales \citep{kawashima2008} over the first 40 residues: the maximum and its position for hydropathy \citep{kyte1982},
+positive and negative charge, N-terminal helix and $\beta$-sheet propensity and signal-sequence helical potential; for
+hydropathy also the length of the region above 2 around the maximum and the drop from the maximum to residue 40; and the
+mean residue volume, flexibility and mutability (\supp{Table S2}). The other 20 are the amino acid frequencies of the first
+22 residues, the median SP length. Features are standardised and ranked by Random Forest importance \citep{breiman2001}
+(100 trees), fitted on the training folds only, and the top $k$ feed an RBF-kernel SVM \citep{cortes1995,pedregosa2011}.
+The grid is $k\in\{11,13,\dots,35\}$, $C\in\{1,4,10,16\}$ and $\gamma\in\{0.5,1,2,4\}/k$; the final model uses $k=35$,
+$C=4$ and $\gamma=0.0143$.
+
+\subsection{One-hot CNN}
+
+The first 120 residues are one-hot encoded ($120\times20$), with a mask marking the real residues. A first block applies
+three parallel convolutions of widths 5, 9 and 15 (16 filters each), concatenated, followed by ReLU, layer normalisation,
+channel dropout and max-pooling of width 2; a second block applies 64 filters of width 9 and the same layers. Masked
+global max- and mean-pooling give a 128-value vector, which a dense layer of 64 ReLU units and a sigmoid output turn into
+a probability; a protein is an SP if it is at least 0.5. The network is trained with binary cross-entropy and AdamW
+\citep{paszke2019}. Hyperparameters were searched with Optuna \citep{akiba2019} (40 trials, TPE sampler, median pruner),
+with early stopping on the validation MCC (patience 6, at most 40 epochs). The final network (45\,585 parameters) has 16
+filters per branch, dropout 0.21, learning rate $5.0\times10^{-3}$, weight decay $1.0\times10^{-6}$, batch size 32, and is
+trained for 12 epochs, the median best epoch of the five folds. To estimate it without bias, the whole Optuna search was
+repeated inside each outer fold of a nested cross-validation.
+
+\subsection{ESM-2 embeddings}
+\label{sec:esm}
+
+ESM-2 \citep{lin2023} is an encoder-only transformer trained with masked language modelling on UniRef50 \citep{suzek2015}:
+residues are hidden at random and the model predicts them from the rest of the sequence. To do so it must represent each
+residue in its context, and no label is involved. We use the 650-million-parameter model
+(\texttt{esm2\_t33\_650M\_UR50D}): 33 transformer layers with self-attention over the whole input, 20 attention heads,
+rotary position embeddings and 1280 values per residue. It is loaded with Hugging Face Transformers \citep{wolf2020},
+frozen and in half precision, and run once on a Kaggle T4 GPU (about 5 minutes for the 9728 proteins); no gradient flows
+into it.
+
+Each protein is cut to its first 200 residues and tokenised as \texttt{<cls>}, one token per residue, \texttt{<eos>}. The
+model returns 34 hidden states of shape (tokens $\times$ 1280): hidden state 0 is the output of the token embedding, which
+depends on the amino acid only, and hidden states 1--33 are the outputs of the layers, the last one after the final layer
+normalisation. Residue $i$ is token $i+1$. We keep residues 1--100, since the longest SP in the data ends at residue 83,
+and set the positions beyond the protein length to zero. The residues 101--200 are not kept, but the attention has
+already used them as context. Two representations are stored:
+\begin{itemize}
+\item the \emph{mean embedding}: for each hidden state, the mean over the first $\min(L,100)$ residues ($34\times 9728
+\times 1280$ values, 847\,MB), for model A and the embedding map;
+\item the \emph{per-residue embeddings} of the chosen hidden state ($9728\times100\times1280$ in half precision, 2.5\,GB),
+for model B.
+\end{itemize}
+
+\subsection{Model A: logistic regression on the mean embedding}
+
+Model A standardises the mean embedding of one hidden state and fits an L2-regularised logistic regression
+\citep{pedregosa2011}. The inner grid covers the hidden state ($0,\dots,33$) and $C\in\{0.01,0.1,1,10\}$, so the inner
+cross-validation also measures how much information each layer carries for this task (a linear probe).
+
+\subsection{Model B: a small CNN on the per-residue embeddings}
+
+Model B (Fig.~\ref{fig:esm}) reads the per-residue embeddings $e_1,\dots,e_{100}\in\mathbb{R}^{1280}$ of the hidden
+state chosen by model A in the same outer fold, with a mask $m_t\in\{0,1\}$ for the real residues. A projection, a
+convolution of width 1, applies the same linear map to every residue, $h_t=m_t(W_p e_t+b_p)\in\mathbb{R}^{d}$. A
+convolutional block combines neighbouring residues,
+\begin{equation}
+u_t=m_t\,\mathrm{Drop}\Big(\mathrm{LN}\big(\mathrm{ReLU}\big(\textstyle\sum_{j=-4}^{4}W_j h_{t+j}+b\big)\big)\Big),
+\end{equation}
+where LN is a layer normalisation over the channels and Drop a dropout of whole channels. Masked global max- and
+mean-pooling over the real residues give $z=[\max_t u_t;\ \tfrac{1}{L}\sum_t u_t]\in\mathbb{R}^{2d}$, and a head with one
+hidden layer gives the logit $w_2^{\top}\mathrm{Drop}(\mathrm{ReLU}(W_1z+b_1))+b_2$; the protein is an SP if its sigmoid
+exceeds 0.5. The network is trained with binary cross-entropy on the logits, AdamW (weight decay 0.01), batch size 32 and
+no class weighting. The inner grid is $d\in\{64,128\}$, dropout $p\in\{0.2,0.4\}$ and learning rate
+$\in\{10^{-3},3\times10^{-4}\}$. In each inner fold the network is trained with early stopping on the validation MCC
+(patience 5, at most 30 epochs); after the grid, it is retrained on the four folds for the median of the best epochs.
+Unlike the one-hot CNN, model B needs only one convolutional layer: each embedding already summarises the context of its
+residue.
+
+\begin{figure*}[t]
+\centering
+\begin{minipage}[c]{0.6\textwidth}
+\centering
+\includegraphics[width=\linewidth]{5_final_models/esm/esm_semi_detailed_architecture.png}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.37\textwidth}
+\caption{The final ESM-2 model. \textbf{Top (dashed box):} computed once per protein and stored. The first 200 residues
+are tokenised and passed through the frozen ESM-2 (33 transformer layers, 650 million parameters, half precision); the
+hidden state of the last layer is kept for residues 1--100, with the positions beyond the protein length set to zero.
+\textbf{Below:} the trained network, 328\,321 parameters. A projection (convolution of width 1) maps the 1280 values of
+each residue to 128; a convolutional block (width 9) with ReLU, layer normalisation and channel dropout combines
+neighbouring residues; masked max- and mean-pooling over the real residues give one vector of 256 values per protein;
+a dense head returns one logit, and the protein is predicted as SP when its sigmoid exceeds 0.5. The dashed path carries
+the padding mask, applied after the projection and after the convolutional block and used by the pooling. Shapes are
+(batch $B$, channels, length) or (batch, tokens $T$, channels). A version that shows the 33 layers and the inside of a
+layer is in \supp{Fig.~S8}.}
+\label{fig:esm}
+\end{minipage}
+\end{figure*}
+
+\subsection{Adoption rule and hypotheses}
+\label{sec:rule}
+
+Model B is more complex than model A, so it had to earn its place. Before any result we wrote in the project's decision
+log the comparison, the rule, the guard metrics and two hypotheses. \emph{Rule:} B replaces A as the ESM-2 model only if
+(i) its MCC on the pooled out-of-fold predictions of the 7782 training proteins is higher than that of A and (ii) the 95\%
+paired-bootstrap interval of the difference excludes zero; otherwise A is kept. \emph{Guard metrics}, always reported:
+recall, FPR and $\fprtm$ on the 436 training negatives with an N-terminal TM helix. \emph{Descriptive hypotheses}, not used
+for any choice: (H1) ESM-2 lowers $\fprtm$ compared with the one-hot CNN; (H2) ESM-2 misses fewer SPs longer than 30
+residues.
+
+\subsection{Final ESM-2 model}
+
+The final layer was chosen by repeating the grid of model A on all five folds: hidden state 33, the last layer
+($C=0.01$, cross-validation MCC 0.971). The grid of model B was then repeated on the five folds with this layer; the best
+configuration is $d=128$, $p=0.2$ and learning rate $10^{-3}$ (MCC 0.982; \supp{Table S6}). The network was trained once on
+the 7782 training proteins (seed 0) for 6 epochs, the median of the best epochs of the five folds (7, 2, 10, 6, 2), and
+used once on the benchmark set.
+
+\subsection{Embedding map}
+
+To see how the proteins are arranged in the embedding space, the mean embeddings of hidden state 33 were standardised,
+reduced to 50 dimensions by PCA and projected to two dimensions by t-SNE \citep{vandermaaten2008} (perplexity 30, PCA
+initialisation, seed 0). The map is computed once on all 9728 proteins without labels. For each error we measure the
+fraction of SPs among its 15 nearest training proteins on the map (the ``SP share''). The map is descriptive: no choice
+was made on it.
+
+\section{Results}
+
+\subsection{Cross-validation}
+
+Table~\ref{tab:cv} gives the MCC of each model on the five outer test folds. The two ESM-2 models are better than all
+the others in every fold. The one-hot CNN reaches $0.875\pm0.026$; the best of its 40 Optuna trials, scored on the same
+folds used to choose it, had reached 0.918, and the inner cross-validation overestimated each outer fold by 0.033 on
+average. The CNN is better than the SVM in four folds of five (mean difference $+0.021$); the SVM out-of-fold predictions
+were not saved, so this comparison has no interval.
+
+\begin{table}[t]
+\centering
+\caption{MCC on the five outer test folds of the cross-validation (nested for the learned models), and mean $\pm$ SD.
+The choices of the inner loops are in \supp{Tables S1 and S3--S5}.}
+\label{tab:cv}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model & 1 & 2 & 3 & 4 & 5 & Mean $\pm$ SD \\
+\midrule
+von Heijne & 0.715 & 0.621 & 0.719 & 0.698 & 0.692 & $0.689\pm0.036$ \\
+SVM & 0.865 & 0.843 & 0.858 & 0.863 & 0.844 & $0.855\pm0.009$ \\
+One-hot CNN & 0.916 & 0.860 & 0.855 & 0.895 & 0.850 & $0.875\pm0.026$ \\
+ESM-2, A & 0.965 & 0.952 & 0.975 & 0.968 & 0.968 & $0.966\pm0.007$ \\
+ESM-2, B & 0.962 & 0.971 & 0.981 & 0.974 & 0.981 & $\mathbf{0.974\pm0.007}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The representation does most of the work.} Model A, a linear model on the mean embedding, outperforms the tuned
+one-hot CNN by $+0.092$ MCC on the pooled out-of-fold predictions (paired-bootstrap 95\% CI 0.074 to 0.110). The linear
+probe (Fig.~\ref{fig:layers}) shows where this information appears. The mean of hidden state 0, a linear function of the amino
+acid composition of the first 100 residues, gives MCC 0.31. Three layers of context are enough to reach 0.94, and from layer 5
+on the MCC stays between 0.958 and 0.971, slightly higher in the last layers. The inner cross-validation chose hidden
+states 33, 32, 30, 29 and 33 in the five outer folds.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.74\textwidth]{4_method_validation/esm/model_a/mcc_per_layer.png}
+\caption{Linear probe of the ESM-2 hidden states (model A): inner cross-validation MCC of a logistic regression on the
+mean embedding of each hidden state, with the best $C$, averaged over the five outer folds (band: minimum to maximum).
+Hidden state 0 is the token embedding, before any layer. Right: zoom on hidden states 5--33; the dots mark the hidden
+state chosen in each outer fold.}
+\label{fig:layers}
+\end{figure*}
+
+\textbf{Model B is adopted.} Table~\ref{tab:rule} applies the rule of Section~\ref{sec:rule}. Model B raises the MCC by
+$+0.008$ (95\% CI $+0.002$ to $+0.016$), through a higher recall ($0.982$ against $0.972$), while the FPR does not
+change. Both conditions hold, so B is the ESM-2 model. B is better than A in four folds of five and makes 41 errors
+against 54 (31 in common). Its hyperparameters matter little: in the final grid the eight configurations lie between
+0.978 and 0.982, and the refits needed 2--7 epochs.
+
+\begin{table}[t]
+\centering
+\caption{Adoption rule and guard metrics on the pooled out-of-fold predictions of the 7782 training proteins. Interval:
+paired bootstrap, 95\%. $\fprtm$: the 436 negatives with an N-terminal TM helix. Last two rows, descriptive: H1, false SPs among
+the 436 TM negatives; H2, recall on the 81 SPs longer than 30 residues.}
+\label{tab:rule}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & One-hot & ESM-2 & ESM-2 & \multirow{2}{*}{B $-$ A [95\% CI]} \\
+ & CNN & A & B & \\
+\midrule
+MCC & 0.874 & 0.966 & 0.974 & $+0.008$ [$+0.002$, $+0.016$] \\
+Recall & 0.874 & 0.972 & 0.982 & $+0.010$ [$+0.003$, $+0.019$] \\
+FPR (\%) & 1.22 & 0.42 & 0.36 & $-0.06$ [$-0.19$, $+0.07$] \\
+$\fprtm$ (\%) & 6.65 & 0.69 & 0.92 & $+0.23$ [$-0.48$, $+1.11$] \\
+Missed / false SPs & 111 / 84 & 25 / 29 & 16 / 25 & \\
+\midrule
+H1: false SP, TM & 29 & 3 & 4 & \\
+H2: recall, long SP & 0.556 & 0.938 & 0.926 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Transmembrane helices and long SPs.} Both hypotheses hold in cross-validation. On the 436 training negatives with
+an N-terminal TM helix, model B predicts 4 false SPs against 29 for the one-hot CNN ($\fprtm$ 0.9\% against 6.7\%;
+difference $-5.7$ points, 95\% CI $-8.3$ to $-3.3$). Of the 81 SPs longer than 30 residues, the one-hot CNN finds 56\%,
+model B 93\%.
+
+\subsection{The embedding space}
+
+The t-SNE map of the mean embeddings of the last layer (Fig.~\ref{fig:tsne}) separates the classes without labels: the
+SPs form a compact region of their own. On the map, 92.9\% of the SPs have a majority of SPs among their 15 nearest
+training proteins, and 99.2\% of the negatives a majority of negatives. The errors of model B are mostly proteins that
+sit with the other class: 11 of the 16 missed SPs lie among negatives, and 15 of the 25 false positives among SPs. For
+these proteins the mean embedding itself resembles the other class, so the errors are not only those of the classifier.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{5_final_models/esm/tsne/tsne_layer33.png}
+\caption{t-SNE map of the mean ESM-2 embedding (hidden state 33, first 100 residues) of the 7782 training proteins. The
+map was computed without labels. Left: the two classes. Right: the out-of-fold errors of model B in the nested
+cross-validation, 16 missed SPs (dots) and 25 false positives (crosses). The map is descriptive: no choice was made on it.}
+\label{fig:tsne}
+\end{figure*}
+
+\subsection{Benchmark set}
+
+Table~\ref{tab:test} reports the four final models on the 1946 benchmark proteins, each evaluated once. The ESM-2 model
+reaches MCC 0.967, with 4 false positives and 9 missed SPs out of 221. Its MCC is higher than that of the one-hot CNN by
+$+0.053$ (paired bootstrap 95\% CI $+0.025$ to $+0.083$), of the SVM by $+0.072$ ($+0.045$ to $+0.103$) and of the
+weight matrix by $+0.289$ ($+0.240$ to $+0.344$). The one-hot CNN and the SVM cannot be separated ($+0.019$, $-0.013$ to
+$+0.053$); both are far better than the weight matrix ($+0.236$ and $+0.217$). The benchmark MCC lies within the range of
+the outer folds for the weight matrix, the one-hot CNN and ESM-2, and above it for the SVM (0.894 against 0.843--0.865).
+Confusion matrices and score distributions are in \supp{Figs S9--S11}.
+
+\begin{table*}[t]
+\centering
+\caption{The final models on the benchmark set (1946 proteins: 221 SP, 1725 non-SP; 106 negatives with an N-terminal TM
+helix). MCC interval: bootstrap, 95\%. FPR without TM: the other 1619 negatives.}
+\label{tab:test}
+\small
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Model & MCC [95\% CI] & Precision & Recall & F1 & FP & FN & FPR (\%) & $\fprtm$ (\%) & FPR without TM (\%) \\
+\midrule
+von Heijne & 0.677 [0.624, 0.725] & 0.689 & 0.742 & 0.715 & 74 & 57 & 4.29 & 18.9 (20) & 3.34 \\
+SVM & 0.894 [0.862, 0.923] & 0.917 & 0.896 & 0.906 & 18 & 23 & 1.04 & 11.3 (12) & 0.37 \\
+One-hot CNN & 0.913 [0.883, 0.940] & 0.923 & 0.923 & 0.923 & 17 & 17 & 0.99 & 5.7 (6) & 0.68 \\
+ESM-2 & \textbf{0.967 [0.947, 0.983]} & \textbf{0.981} & \textbf{0.959} & \textbf{0.970} & \textbf{4} & \textbf{9} &
+\textbf{0.23} & \textbf{0.9 (1)} & \textbf{0.19} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Error analysis}
+
+With 4 false positives and 9 missed SPs for ESM-2, and 17--23 errors of each kind for the SVM and the CNN, the analyses
+below describe the errors; they have no statistical power.
+
+\textbf{False positives and TM helices.} The 106 negatives with an N-terminal TM helix are 6\% of the benchmark negatives
+but 27\% of the false positives of the weight matrix, 67\% of those of the SVM and 35\% of those of the CNN. Their FPR is
+6 to 31 times that of the other negatives for the first three models (Table~\ref{tab:test}; \supp{Fig.~S12}). ESM-2 predicts
+one of them as SP (0.9\%), confirming H1 on the benchmark set; it also has the lowest FPR on the other negatives (0.19\%).
+
+\textbf{Missed SPs and SP length.} Of the 20 benchmark SPs longer than 30 residues, the weight matrix finds all 20, the
+SVM 13, the one-hot CNN 11 and ESM-2 17 (H2). The SVM and the CNN read fixed windows: the SVM's features stop at residue
+40, and the receptive field of the CNN covers about 34 residues, so a long n-region can push the h-region and the
+cleavage site out of view. The missed SPs of the CNN are long (median 31 residues; 53\% longer than 30); those of ESM-2 are
+shorter (median 21; 33\% longer than 30; \supp{Fig.~S14}). The weight matrix scans 90 residues for the cleavage motif, so
+it is not affected by length, but it misses 57 SPs whose cleavage region is less conserved.
+
+\textbf{Composition of the missed SPs.} In the first 40 residues, the SPs missed by ESM-2 contain more proline ($+8.0$
+points) and arginine ($+4.0$) and less alanine ($-5.1$) and leucine ($-4.5$) than the SPs it finds; positively charged
+residues make up 12.8\% against 8.8\% (\supp{Fig.~S15}). The SVM and the CNN show the same trend (11.6\% and 12.2\%
+positive residues in their missed SPs). These are SPs with a weaker or interrupted hydrophobic core: the SVM's missed SPs
+have a shorter hydropathy region (median 4 against 7 residues above 2) and a lower peak (3.17 against 3.50;
+\supp{Fig.~S16}).
+
+\textbf{Kingdoms and the embedding map.} The errors follow the kingdom composition of each class (\supp{Fig.~S13}): of the
+4 ESM-2 false positives, 3 are animal proteins; of its 9 missed SPs, 6 are animal, 1 plant and 2 from the 7 SPs of other
+kingdoms. On the embedding map (\supp{Fig.~S17}), 5 of the 9 missed SPs have no SP among their 15 nearest training
+proteins and the other 4 lie among SPs (SP share 0.80--1.00); 2 of the 4 false positives lie among SPs.
+
+\section{Discussion}
+
+Under one protocol, the four predictors line up in the order of the information they can use. The weight matrix sees
+15 residues around the cleavage site; the SVM sees summary features of the first 40; the one-hot CNN learns local motifs
+on the first 120; the ESM-2 model reads embeddings that already encode, for each residue, the context of the first 200.
+The largest step is the last one, and it comes from the representation: a logistic regression on the mean embedding gains
+0.09 MCC over the tuned CNN, and the small CNN on the per-residue embeddings adds 0.008 more. The linear probe adds that
+the information needed is built by the first few layers of context, since the token embedding alone gives MCC 0.31.
+
+The gain is concentrated on the two error types of the earlier models. The FPR on N-terminal TM helices drops from 6.7\% to
+0.9\% in cross-validation, and on the benchmark set ESM-2 predicts one TM protein as SP against 6 for the CNN and 12 for
+the SVM. The hydrophobic segment alone does not separate a TM helix from an h-region; what does is their surroundings,
+such as the charges flanking the segment, the presence of a cleavage site and the rest of the protein, which a model that
+sees 200 residues of context can use. Long SPs are found more often for a similar reason: the attention of ESM-2 has no
+fixed window. These explanations are hypotheses consistent with the results, not tested mechanisms.
+
+Nested cross-validation changes the picture of the earlier models. The one-hot CNN was reported at MCC 0.918, the best of
+40 trials on the folds that chose it; its nested estimate is 0.875, close to the SVM, and the benchmark set confirms that
+the two cannot be separated. The ESM-2 estimate, in contrast, is stable: 0.974 in cross-validation and 0.967 on the
+benchmark set, with fold-to-fold differences of less than 0.02.
+
+\textbf{Limitations.} (i) ESM-2 was pre-trained on UniRef50, which very likely contains these proteins or their homologues
+(without SP labels); our redundancy reduction controls the similarity between our training and benchmark proteins, not
+with the pre-training data. (ii) The neural models were trained with one seed, and the bootstrap intervals cover the
+sampling of proteins, not the training randomness. (iii) In the nested cross-validation model B used the layer chosen by
+model A; the best layer for B may differ. (iv) The error counts on the benchmark set are small, so the error analysis is
+descriptive. (v) The models predict the presence of an SP, not its cleavage site, and the negatives are limited to
+proteins with an experimental localisation. (vi) ESM-2 needs a GPU: the embeddings take minutes for ten thousand proteins
+and gigabytes of storage, against milliseconds and no storage for the weight matrix.
+
+\section{Conclusion}
+
+Four signal peptide predictors were compared on the same data, folds and benchmark set. A small CNN on frozen ESM-2
+embeddings reaches MCC 0.974 in nested cross-validation and 0.967 on the benchmark set, with 13 errors out of 1946
+proteins; it reduces the false positives on N-terminal TM helices to one protein and misses fewer long SPs than the
+one-hot CNN and the SVM. Most of this gain comes from the pre-trained representation, so the protein language model,
+rather than the classifier, is the component worth choosing carefully. Natural next steps are the prediction of the
+cleavage site from the same embeddings and a benchmark set filtered against the pre-training data.
+
+\small
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\end{document}

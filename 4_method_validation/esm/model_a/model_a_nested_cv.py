@@ -93,7 +93,7 @@ ids = (ESM_DIR / 'ids.txt').read_text().split()                     # order of t
 meta = pd.read_csv(TSV, sep='\t').set_index('ID').loc[ids]          # join by ID: the TSV has another order
 train = (meta['fold'] != -1).to_numpy()                             # drop the test set (D1)
 meta = meta[train]
-emb = np.load(ESM_DIR / 'mean_embeddings.npy', mmap_mode='r')      # (34, 9728, 1280), float16 , mmap =r serve per caricare solo le componenti necessarie anxichè 874 mb
+emb = np.load(ESM_DIR / 'mean_embeddings.npy', mmap_mode='r')      # (34, 9728, 1280), float16 , mmap =r serve per caricare solo le componenti necessarie anziché 847 MB
 X = np.ascontiguousarray(emb[:, train].transpose(1, 0, 2))         # (7782, 34, 1280): proteins first, as sklearn expects
 y = meta['class'].to_numpy()                                        # 1 = SP, 0 = non-SP
 fold = meta['fold'].to_numpy()

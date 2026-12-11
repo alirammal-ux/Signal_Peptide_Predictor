@@ -7,7 +7,7 @@ Binary classification of eukaryotic proteins by the presence of an N-terminal se
 - a **CNN** on one-hot encoded sequences;
 - a small **CNN on ESM-2 embeddings**, the residue representations of a pre-trained protein language model.
 
-Full report: [docs/SignalPEP.pdf](docs/SignalPEP.pdf) ([supplementary materials](docs/supplementary_materials.pdf)). The report covers the first three methods; the ESM-2 model was added later and is documented in [4_method_validation/esm](4_method_validation/esm/).
+Full report: [docs/SignalPEP.pdf](docs/SignalPEP.pdf) ([supplementary materials](docs/supplementary_materials.pdf)); LaTeX sources in [docs/latex](docs/latex/).
 
 ## Results on the hold-out test set
 
@@ -50,7 +50,7 @@ flowchart LR
 | [4_method_validation/](4_method_validation/) | cross-validation of [von Heijne](4_method_validation/von_heijne/) and nested cross-validation of the [SVM](4_method_validation/svm/), the [CNN](4_method_validation/cnn/) and the [ESM-2 models](4_method_validation/esm/) |
 | [5_final_models/](5_final_models/) | final models, trained on the training set and evaluated once on the test set |
 | [6_error_analysis/](6_error_analysis/) | benchmark of the four models and analysis of their errors |
-| [docs/](docs/) | report and supplementary materials |
+| [docs/](docs/) | report and supplementary materials, with their LaTeX sources |
 
 Scripts read their inputs from `data/` and write their results to their own folder. All intermediate files are committed, so any step can be run on its own, except the ESM-2 mean embeddings (`mean_embeddings.npy`, 847 MB, over the GitHub file limit): rebuild them with [esm-encoding.ipynb](4_method_validation/esm/embeddings/esm-encoding.ipynb) on Kaggle.
 
@@ -96,4 +96,4 @@ python 6_error_analysis/error_analysis.py
 This repository is a fork of the group project [Valentina-Piccoli/LB2_project_Group_1](https://github.com/Valentina-Piccoli/LB2_project_Group_1).
 
 - **Original project** (data collection and preparation, data analysis, von Heijne, SVM, CNN, report): Group 1, Piccoli V., Rammal A., Acazi D., Zarcone P., Giavatto L. I.
-- **ESM-2 model, nested cross-validation of the CNN and reorganisation of the repository**: Rammal A.
+- **ESM-2 model, nested cross-validation of the CNN, reorganisation of the repository and revision of the report**: Rammal A.

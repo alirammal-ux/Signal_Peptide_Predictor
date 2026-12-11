@@ -1,0 +1,521 @@
+% Signal peptide prediction: supplementary materials.
+% Build (from this folder):  latexmk -pdf supplementary.tex, then copy supplementary.pdf to ../supplementary_materials.pdf
+% Figures are read from the repository folders (graphicspath below).
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{mathptmx}
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../../}}
+
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+\renewcommand{\thesection}{S\arabic{section}}
+\titleformat{\section}{\normalfont\large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries}{\thesubsection}{0.6em}{}
+\setlist{nosep,leftmargin=1.2em}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+
+\newcommand{\fprtm}{\mathrm{FPR}_{\mathrm{TM}}}
+
+\hypersetup{pdftitle={Supplementary materials: signal peptide prediction in eukaryotic proteins}}
+
+\begin{document}
+
+\begin{center}
+{\Large\bfseries Supplementary materials\par}
+\vspace{4pt}
+{\large Signal peptide prediction in eukaryotic proteins:
+from a position weight matrix to protein language model embeddings\par}
+\vspace{6pt}
+Isabelle Luna Giavatto, Valentina Piccoli, Ali Rammal, Davide Acazi and Paolo Zarcone\par
+{\small Laboratory of Bioinformatics 2, Master's Degree in Bioinformatics, University of Bologna, Italy\par}
+\vspace{2pt}
+{\small Code, data and figures: \url{https://github.com/alirammal-ux/Signal_Peptide_Predictor}\par}
+\end{center}
+
+\vspace{4pt}
+This document completes the main paper with the description of the dataset (Section~\ref{sec:data}), the
+cross-validation of each model and the details of the ESM-2 model (Section~\ref{sec:val}), and the figures of the
+benchmark evaluation and of the error analysis (Section~\ref{sec:err}). ``Test set'' in the figures is the benchmark set
+of the paper (fold $-1$, 1946 proteins). Every figure is produced by a script or notebook of the repository; the folder is
+given in each caption.
+
+\tableofcontents
+\vspace{6pt}
+
+%=====================================================================
+\section{Dataset}
+\label{sec:data}
+
+The non-redundant dataset holds 9728 proteins: 1104 with a signal peptide (SP) and 8624 without. The training set (folds
+1--5) holds 883 SPs and 6899 non-SP proteins, the benchmark set 221 and 1725. The figures below compare the classes and
+check that the five training folds and the benchmark set have the same composition, so that cross-validation and
+benchmark results are comparable. They are produced by \texttt{3\_data\_analysis/}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{3_data_analysis/figures/kingdom_composition.png}
+\caption{Kingdoms in each set (top) and in each class (bottom), as percentages of the proteins. The five training folds and
+the benchmark set have the same composition (Metazoa 54--56\%, Fungi 25--27\%, Plants 16--18\%). The classes differ:
+Metazoa are 79\% of the SP proteins and 51\% of the others, fungi 9\% and 28\%. A model could partly learn the kingdom
+instead of the SP; the errors by kingdom are in Fig.~\ref{fig:kingdom_err}.}
+\label{fig:kingdom}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{3_data_analysis/figures/top_species_by_class.png}
+\caption{The six most represented species, as percentages of each class. \emph{Homo sapiens} dominates both classes; yeasts
+(\emph{S.~cerevisiae}, \emph{S.~pombe}) and \emph{A.~thaliana} are much more frequent among the non-SP proteins.}
+\label{fig:species}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/figures/protein_length_by_class.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/figures/sp_vs_protein_length.png}
+\end{minipage}
+\caption{Left: protein length by class (log scale; vertical lines: medians). Proteins with an SP are shorter (median 274
+against 425 residues). Right: SP length against protein length; the two are almost independent (Spearman $\rho = 0.08$).}
+\label{fig:length}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/figures/sp_length_by_set.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/figures/sp_length_by_kingdom.png}
+\end{minipage}
+\caption{Left: SP length in each training fold and in the benchmark set (kernel density). SPs are 14--83 residues long,
+median 22, interquartile range 19--25, with the same distribution in every set. Right: SP length by kingdom; plant SPs are
+slightly longer (median 25). The 81 training SPs and the 20 benchmark SPs longer than 30 residues are the ``long SPs'' of
+hypothesis H2.}
+\label{fig:splength}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.82\textwidth]{3_data_analysis/figures/aa_composition_sp_vs_background.png}\\[4pt]
+\includegraphics[width=0.82\textwidth]{3_data_analysis/figures/aa_composition_by_set.png}
+\caption{Top: amino acid composition of the SPs (residue 1 to the cleavage site) against the Swiss-Prot background. SPs are
+enriched in leucine (0.219, 2.3 times the background) and alanine (0.143, 1.7 times), and depleted in charged (K, D, E) and
+polar (N, Q) residues. Bottom: composition of the positive sequences in each set (mean per protein); the benchmark set lies
+within the spread of the five folds.}
+\label{fig:composition}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/weblogo/seq_logo_cleavage_region_train.png}\\
+{\small Training set}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}\centering
+\includegraphics[width=\linewidth]{3_data_analysis/weblogo/seq_logo_cleavage_region_test.png}\\
+{\small Benchmark set}
+\end{minipage}
+\caption{Sequence logos (WebLogo) of the cleavage region, positions $-13$ to $+2$ (1--15 on the axis; the cleavage site is
+between positions 13 and 14). The h-region is rich in leucine; positions $-3$ (11) and $-1$ (13) carry the small residues of
+the A-x-A motif. This is the window of the von Heijne weight matrix.}
+\label{fig:logo}
+\end{figure}
+
+%=====================================================================
+\section{Models and validation}
+\label{sec:val}
+
+All the models are evaluated on the same five training folds. For the learned models the cross-validation is nested: each
+fold is the outer test fold once, and an inner four-fold cross-validation on the other folds chooses the hyperparameters.
+The tables report, for each outer fold, the choice of the inner loop and the MCC on the outer fold. They are produced by
+\texttt{4\_method\_validation/}.
+
+\subsection{von Heijne weight matrix}
+
+\begin{table}[H]
+\centering
+\caption{von Heijne weight matrix, cross-validation. In each run the matrix is built on three folds, the threshold (best
+F1) is chosen on a fourth and the model is tested on the fifth. Final threshold: the mean of the five, 9.27.}
+\label{tab:vh}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Test fold & 1 & 2 & 3 & 4 & 5 & Mean $\pm$ SD \\
+\midrule
+Matrix built on & 3, 4, 5 & 4, 5, 1 & 5, 1, 2 & 1, 2, 3 & 2, 3, 4 & \\
+Threshold chosen on & 2 & 3 & 4 & 5 & 1 & \\
+\midrule
+MCC & 0.715 & 0.621 & 0.719 & 0.698 & 0.692 & $0.689 \pm 0.036$ \\
+F1 & 0.748 & 0.661 & 0.751 & 0.728 & 0.725 & $0.722 \pm 0.033$ \\
+Precision & 0.705 & 0.698 & 0.757 & 0.632 & 0.752 & $0.709 \pm 0.045$ \\
+Recall & 0.797 & 0.627 & 0.744 & 0.858 & 0.701 & $0.745 \pm 0.079$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Support vector machine}
+
+\begin{table}[H]
+\centering
+\caption{The 17 profile features of the SVM. Each AAindex scale is turned into a sliding-window profile over the first 40
+residues (window $w$). Max: maximum of the profile; Pos: its position divided by 40; Len: length of the region above 2
+around the maximum; Drop: difference between the maximum and the value at residue 40; Mean: mean of the profile. The other
+20 features are the amino acid frequencies of the first 22 residues.}
+\label{tab:aaindex}
+\small
+\begin{tabular}{@{}llcl@{}}
+\toprule
+Scale & AAindex ID & $w$ & Features \\
+\midrule
+Hydropathy (Kyte--Doolittle) & KYTJ820101 & 5 & Max, Pos, Len, Drop \\
+Positive charge (Fauch\`ere) & FAUJ880111 & 3 & Max, Pos \\
+Negative charge (Fauch\`ere) & FAUJ880112 & 3 & Max, Pos \\
+N-terminal helix (Chou--Fasman) & CHOP780204 & 9 & Max, Pos \\
+N-terminal $\beta$-sheet (Chou--Fasman) & CHOP780208 & 9 & Max, Pos \\
+Signal-sequence helical potential (Argos) & ARGP820102 & 9 & Max, Pos \\
+Residue volume (Bigelow) & BIGC670101 & 5 & Mean \\
+Flexibility (Bhaskaran--Ponnuswamy) & BHAR880101 & 9 & Mean \\
+Relative mutability (Dayhoff) & DAYM780201 & 9 & Mean \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{SVM, nested cross-validation. Inner grid: $k\in\{11,13,\dots,35\}$ features ranked by Random Forest importance,
+$C\in\{1,4,10,16\}$, $\gamma\in\{0.5,1,2,4\}/k$ (RBF kernel). Standardisation and feature ranking are fitted on the
+training folds only. Final model (grid on all five folds): $k=35$, $C=4$, $\gamma=0.0143$.}
+\label{tab:svm}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Outer test fold & 1 & 2 & 3 & 4 & 5 & Mean $\pm$ SD \\
+\midrule
+$k$ features & 35 & 23 & 33 & 27 & 27 & \\
+$C$ & 4 & 16 & 4 & 4 & 4 & \\
+$\gamma$ & 0.029 & 0.022 & 0.030 & 0.019 & 0.019 & \\
+\midrule
+MCC & 0.865 & 0.843 & 0.858 & 0.863 & 0.844 & $0.855 \pm 0.009$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{One-hot CNN}
+
+\begin{table}[H]
+\centering
+\caption{One-hot CNN, nested cross-validation. In each outer fold, Optuna (40 trials, TPE sampler with seed 0, median
+pruner) searches filters per branch $\in\{16,24,32,48\}$, kernel set $\in\{$3-5-9, 5-9-15, 3-7-11$\}$, filters of the
+second block $\in\{32,64\}$, dropout $\in[0.1,0.5]$, learning rate $\in[10^{-4},10^{-2}]$, weight decay
+$\in[10^{-6},10^{-2}]$ and batch size $\in\{32,64,128\}$, with early stopping on the validation MCC (patience 6, at most 40
+epochs). All folds chose 64 filters in the second block and batch size 32. The inner MCC overestimates the outer MCC by
+0.033 on average. Pooled out-of-fold MCC: 0.874.}
+\label{tab:cnn}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Outer test fold & 1 & 2 & 3 & 4 & 5 & Mean $\pm$ SD \\
+\midrule
+Filters per branch & 32 & 24 & 32 & 32 & 24 & \\
+Kernels & 5-9-15 & 5-9-15 & 5-9-15 & 5-9-15 & 3-7-11 & \\
+Epochs of the refit & 11 & 7 & 13 & 11 & 5 & \\
+Inner-CV MCC & 0.904 & 0.912 & 0.917 & 0.901 & 0.905 & \\
+\midrule
+MCC & 0.916 & 0.860 & 0.855 & 0.895 & 0.850 & $0.875 \pm 0.026$ \\
+Recall & 0.904 & 0.881 & 0.920 & 0.869 & 0.797 & \\
+FPR (\%) & 0.7 & 1.7 & 2.5 & 0.7 & 0.7 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The final one-hot CNN (Fig.~\ref{fig:sigcnn}) was chosen by a single Optuna search on the five folds; its best trial
+reached MCC 0.918 on the folds that chose it, which is why the nested estimate (0.875) is the one reported in the paper.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{5_final_models/cnn/sigcnn_architecture.png}
+\caption{Architecture of the final one-hot CNN (45\,585 parameters): one-hot input of the first 120 residues, a multi-kernel
+block (widths 5, 9 and 15, 16 filters each), a second block (64 filters of width 9), each with ReLU, layer normalisation,
+channel dropout and max-pooling of width 2, masked global max- and mean-pooling and a dense head. Dashed arrows: the padding
+mask. Produced by \texttt{5\_final\_models/draw\_model\_diagrams.py}.}
+\label{fig:sigcnn}
+\end{figure}
+
+\subsection{ESM-2 models}
+
+\textbf{Embeddings.} The first 200 residues of each protein go through the frozen ESM-2 (\texttt{esm2\_t33\_650M\_UR50D},
+half precision, Kaggle T4 GPU, about 5 minutes for 9728 proteins). The 34 hidden states are kept for residues 1--100;
+their masked means ($34\times9728\times1280$, 847\,MB) feed model A, and the per-residue embeddings of one hidden state
+($9728\times100\times1280$, 2.5\,GB) feed model B. Table~\ref{tab:esmconfig} lists the configuration of the language model.
+
+\textbf{Checks.} Before the comparison we verified that: the rows of the mean embeddings belong to their proteins and the
+padding is masked (the mean of hidden state 0 is a linear function of the composition of exactly the first $\min(L,100)$
+residues: relative residual $2\times10^{-4}$, 0.48 with shuffled rows); with shuffled labels the pipeline of model A gives
+MCC $-0.013$ and $0.001$ on the outer folds, so it does not leak; the masked means of the per-residue embeddings used by
+model B equal the mean embeddings used by model A; the metrics, chosen layers, configurations and refit epochs recomputed
+from the saved predictions equal those in the Kaggle logs.
+
+\begin{table}[H]
+\centering
+\caption{ESM-2 models, nested cross-validation. Model A: inner grid hidden state $\in\{0,\dots,33\}\times C\in\{0.01,0.1,1,
+10\}$. Model B: per-residue embeddings of the hidden state chosen by A in the same fold, inner grid $d\in\{64,128\}$,
+dropout $p\in\{0.2,0.4\}$, learning rate $\in\{10^{-3},3\times10^{-4}\}$, early stopping on the validation MCC (patience
+5, at most 30 epochs), refit for the median of the best epochs. FN: missed SPs (of 176--177); FP: false SPs (of
+1379--1380).}
+\label{tab:esmcv}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & Outer test fold & 1 & 2 & 3 & 4 & 5 & Mean $\pm$ SD \\
+\midrule
+\multirow{6}{*}{A} & Hidden state, $C$ & 33, 0.1 & 32, 1 & 30, 0.01 & 29, 0.01 & 33, 0.01 & \\
+& Inner-CV MCC & 0.975 & 0.975 & 0.968 & 0.971 & 0.972 & \\
+& MCC & 0.965 & 0.952 & 0.975 & 0.968 & 0.968 & $0.966\pm0.007$ \\
+& Recall & 0.983 & 0.955 & 0.983 & 0.966 & 0.972 & \\
+& FPR (\%) & 0.58 & 0.51 & 0.36 & 0.29 & 0.36 & \\
+& FN / FP & 3 / 8 & 8 / 7 & 3 / 5 & 6 / 4 & 5 / 5 & \\
+\midrule
+\multirow{7}{*}{B} & $d$, $p$, learning rate & 128, 0.4, $10^{-3}$ & 64, 0.2, $10^{-3}$ & 64, 0.2, $3{\times}10^{-4}$ &
+64, 0.2, $3{\times}10^{-4}$ & 128, 0.2, $3{\times}10^{-4}$ & \\
+& Epochs of the refit & 4 & 7 & 5 & 2 & 3 & \\
+& Inner-CV MCC & 0.981 & 0.979 & 0.977 & 0.979 & 0.980 & \\
+& MCC & 0.962 & 0.971 & 0.981 & 0.974 & 0.981 & $\mathbf{0.974\pm0.007}$ \\
+& Recall & 0.983 & 0.977 & 0.994 & 0.960 & 0.994 & \\
+& FPR (\%) & 0.65 & 0.36 & 0.36 & 0.07 & 0.36 & \\
+& FN / FP & 3 / 9 & 4 / 5 & 1 / 5 & 7 / 1 & 1 / 5 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Final model.} The grid of model A was repeated on all five folds to choose the layer (Table~\ref{tab:layers}):
+hidden state 33 with $C=0.01$. The grid of model B was then repeated on the five folds with hidden state 33
+(Table~\ref{tab:grid}). The eight configurations differ by at most 0.004 MCC; the best ($d=128$, $p=0.2$, learning rate
+$10^{-3}$) was trained once on the 7782 training proteins for 6 epochs, the median of its best epochs.
+
+\begin{table}[H]
+\centering
+\caption{Final grid of model B on the five training folds, hidden state 33: mean $\pm$ SD of the best validation MCC of
+each fold, and the epoch at which it was reached (early stopping, patience 5). Configuration 4 is the final model.}
+\label{tab:grid}
+\small
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Configuration & $d$ & Dropout $p$ & Learning rate & Validation MCC & Best epochs (folds 1--5) \\
+\midrule
+0 & 64 & 0.2 & $10^{-3}$ & $0.980\pm0.005$ & 8, 3, 5, 9, 2 \\
+1 & 64 & 0.2 & $3\times10^{-4}$ & $0.978\pm0.005$ & 1, 3, 3, 9, 2 \\
+2 & 64 & 0.4 & $10^{-3}$ & $0.979\pm0.005$ & 1, 3, 3, 9, 1 \\
+3 & 64 & 0.4 & $3\times10^{-4}$ & $0.980\pm0.006$ & 5, 3, 10, 8, 5 \\
+\textbf{4} & \textbf{128} & \textbf{0.2} & $\mathbf{10^{-3}}$ & $\mathbf{0.982\pm0.004}$ & \textbf{7, 2, 10, 6, 2} \\
+5 & 128 & 0.2 & $3\times10^{-4}$ & $0.980\pm0.005$ & 6, 3, 8, 3, 5 \\
+6 & 128 & 0.4 & $10^{-3}$ & $0.980\pm0.005$ & 1, 4, 5, 1, 5 \\
+7 & 128 & 0.4 & $3\times10^{-4}$ & $0.981\pm0.005$ & 6, 2, 7, 4, 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Layer selection for the final model: five-fold cross-validation MCC (mean $\pm$ SD) of model A on each hidden state,
+with its best $C$. Hidden state 0 is the token embedding, before any transformer layer.}
+\label{tab:layers}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}cccc@{\hspace{18pt}}cccc@{\hspace{18pt}}cccc@{}}
+\toprule
+State & $C$ & MCC & SD & State & $C$ & MCC & SD & State & $C$ & MCC & SD \\
+\midrule
+0 & 0.1 & 0.312 & 0.023 & 12 & 0.01 & 0.961 & 0.008 & 24 & 0.01 & 0.965 & 0.007 \\
+1 & 0.1 & 0.565 & 0.028 & 13 & 0.1 & 0.962 & 0.008 & 25 & 0.01 & 0.966 & 0.004 \\
+2 & 0.1 & 0.846 & 0.014 & 14 & 0.01 & 0.961 & 0.007 & 26 & 0.01 & 0.968 & 0.005 \\
+3 & 0.01 & 0.946 & 0.018 & 15 & 0.01 & 0.962 & 0.007 & 27 & 0.01 & 0.968 & 0.005 \\
+4 & 0.01 & 0.946 & 0.011 & 16 & 1 & 0.962 & 0.005 & 28 & 0.01 & 0.968 & 0.004 \\
+5 & 0.01 & 0.958 & 0.010 & 17 & 0.1 & 0.962 & 0.009 & 29 & 0.01 & 0.969 & 0.003 \\
+6 & 0.01 & 0.967 & 0.006 & 18 & 0.1 & 0.964 & 0.010 & 30 & 0.01 & 0.969 & 0.003 \\
+7 & 0.01 & 0.964 & 0.003 & 19 & 0.1 & 0.963 & 0.008 & 31 & 0.01 & 0.967 & 0.004 \\
+8 & 0.01 & 0.966 & 0.003 & 20 & 0.01 & 0.963 & 0.008 & 32 & 0.01 & 0.970 & 0.006 \\
+9 & 0.01 & 0.967 & 0.003 & 21 & 0.1 & 0.959 & 0.009 & \textbf{33} & \textbf{0.01} & \textbf{0.971} & \textbf{0.004} \\
+10 & 0.01 & 0.968 & 0.005 & 22 & 0.1 & 0.964 & 0.004 & & & & \\
+11 & 0.01 & 0.962 & 0.008 & 23 & 0.01 & 0.964 & 0.006 & & & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Configuration of ESM-2 650M (\texttt{facebook/esm2\_t33\_650M\_UR50D}, Hugging Face commit 08e4846), from the
+published model configuration; the parameter counts are computed from it. The model is frozen: none of these parameters is
+trained.}
+\label{tab:esmconfig}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Pre-training & masked language modelling on UniRef50 \\
+Vocabulary & 33 tokens (20 standard amino acids, rare residues, special tokens) \\
+Transformer layers & 33, pre-layer-normalisation, residual connections \\
+Hidden size & 1280 values per token \\
+Self-attention & 20 heads of 64 values, rotary position embeddings \\
+Feed-forward block & $1280 \to 5120 \to 1280$, GELU \\
+Parameters per layer & 19\,677\,440 (attention 6\,558\,720; feed-forward 13\,113\,600; layer norms 5\,120) \\
+Parameters in total & about 650 million \\
+Hidden states returned & 34: token embedding (0) and the output of each layer (1--33; 33 after the final layer norm) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{5_final_models/esm/esm_detailed_architecture.png}
+\caption{Detailed architecture of the final ESM-2 model. Top row: the frozen language model, from the tokeniser through
+the token embedding and the 33 transformer layers (the last one, used by the model, highlighted) to the final layer
+normalisation; the frame shows the inside of each layer (layer norm, self-attention, residual sum, layer norm,
+feed-forward block with GELU, residual sum). Bottom: the trained network (328\,321 parameters) on the stored hidden
+states of residues 1--100. Produced by \texttt{5\_final\_models/draw\_model\_diagrams.py}.}
+\label{fig:esmdetail}
+\end{figure}
+
+%=====================================================================
+\section{Benchmark set and error analysis}
+\label{sec:err}
+
+The four final models were evaluated once on the benchmark set (1946 proteins: 221 SP, 1725 non-SP, of which 106 with a TM
+helix starting before residue 90). With few errors per model (from 4 false positives and 9 missed SPs for ESM-2 to 74 and
+57 for the weight matrix), the analyses of this section are descriptive. The figures are produced by
+\texttt{6\_error\_analysis/error\_analysis.py}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{6_error_analysis/figures/confusion_matrices.png}
+\caption{Confusion matrices on the benchmark set: number of proteins and percentage of the true class.}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{6_error_analysis/figures/benchmark_mcc.png}
+\caption{MCC on the benchmark set with its 95\% bootstrap interval (2000 resamples). Paired-bootstrap differences: ESM-2
+$-$ CNN $+0.053$ ($+0.025$ to $+0.083$); ESM-2 $-$ SVM $+0.072$ ($+0.045$ to $+0.103$); CNN $-$ SVM $+0.019$ ($-0.013$ to
+$+0.053$); SVM $-$ von Heijne $+0.217$ ($+0.163$ to $+0.272$).}
+\label{fig:mcc}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{6_error_analysis/figures/score_distributions.png}
+\caption{Score distributions on the benchmark set (log scale), with the decision threshold of each model (dashed). The
+errors are the proteins on the wrong side of the threshold. The scores of the two neural models are concentrated near 0
+and 1; those of the weight matrix overlap widely.}
+\label{fig:scores}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.7\textwidth]{6_error_analysis/figures/fpr_tm_helix.png}
+\caption{False positive rate on all benchmark negatives and on the 106 negatives with an N-terminal TM helix. The TM helix
+multiplies the FPR of the weight matrix, the SVM and the CNN (20, 12 and 6 of 106); ESM-2 predicts one of them as SP.}
+\label{fig:tm}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{6_error_analysis/figures/errors_by_kingdom.png}
+\caption{Errors by kingdom, as numbers of benchmark proteins. Left: false positives; $n$ is the number of benchmark non-SP
+proteins of the kingdom. Right: missed SPs; $n$ is the number of benchmark SPs of the kingdom. The counts follow the
+kingdom composition of each class and are too small for a statistical comparison.}
+\label{fig:kingdom_err}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{6_error_analysis/figures/fn_sp_length.png}
+\caption{SP length of the found (TP) and missed (FN) SPs. The missed SPs of the CNN are long (median 31 residues; 9 of 17
+longer than 30), those of ESM-2 shorter (median 21; 3 of 9 longer than 30). The weight matrix misses no SP longer than 30
+residues. Recall on the 20 benchmark SPs longer than 30 residues: von Heijne 1.00, SVM 0.65, CNN 0.55, ESM-2 0.85.}
+\label{fig:fnlength}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{6_error_analysis/figures/fn_nterm_composition.png}
+\caption{Amino acid composition of the first 40 residues of the found (TP) and missed (FN) SPs of each model, with the
+residues grouped as nonpolar, aromatic, polar, positive and negative. The missed SPs of ESM-2 contain more proline
+($+0.080$) and arginine ($+0.040$) and less alanine ($-0.051$) and leucine ($-0.045$); positively charged residues (K, R,
+H) are 12.8\% of their residues against 8.8\% in the found SPs (SVM 11.6\%, CNN 12.2\%).}
+\label{fig:fncomp}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{6_error_analysis/figures/fn_svm_features.png}
+\caption{The three most important SVM features (Random Forest ranking) in its found (TP) and missed (FN) SPs: the length of
+the region around the hydropathy maximum with value $\geq 2$ (median 7 against 4 residues), the maximum signal-sequence
+helical potential and the maximum Kyte--Doolittle hydropathy (median 3.50 against 3.17). The missed SPs have a shorter and
+weaker hydrophobic core.}
+\label{fig:svmfeat}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{6_error_analysis/figures/tsne_test_errors.png}
+\caption{The 13 benchmark errors of ESM-2 placed on the t-SNE map of the mean embeddings of hidden state 33 (the map of the
+paper, computed once on all 9728 proteins without labels; here only the training proteins are drawn as background).
+Table~\ref{tab:esmerr} gives, for each error, the fraction of SPs among its 15 nearest training proteins on the map.}
+\label{fig:tsnetest}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{The 13 benchmark errors of ESM-2. Score: predicted probability of SP (threshold 0.5). TM: N-terminal TM helix.
+SP share: fraction of SPs among the 15 nearest training proteins on the t-SNE map.}
+\label{tab:esmerr}
+\small
+\begin{tabular}{@{}llllrrcc@{}}
+\toprule
+UniProt ID & Error & Kingdom & Organism & Length & SP length & Score & SP share \\
+\midrule
+O96935 & missed SP & Other & \emph{Plasmodium falciparum} & 1085 & 30 & 0.001 & 0.00 \\
+Q8NAC3 & missed SP & Metazoa & \emph{Homo sapiens} & 791 & 20 & 0.004 & 0.00 \\
+A0A7J6K7I9 & missed SP & Other & \emph{Toxoplasma gondii} & 553 & 64 & 0.007 & 0.00 \\
+P86929 & missed SP & Metazoa & \emph{Metaphire guillelmi} & 73 & 14 & 0.063 & 0.00 \\
+Q63415 & missed SP & Metazoa & \emph{Rattus norvegicus} & 937 & 45 & 0.251 & 0.93 \\
+O46432 & missed SP & Metazoa & \emph{Felis catus} & 1007 & 50 & 0.274 & 0.93 \\
+Q84V39 & missed SP & Plants & \emph{Olea europaea} & 123 & 21 & 0.339 & 0.80 \\
+I6S7G5 & missed SP & Metazoa & \emph{Scolopendra mutilans} & 84 & 16 & 0.424 & 0.00 \\
+Q8TAL6 & missed SP & Metazoa & \emph{Homo sapiens} & 211 & 18 & 0.4996 & 1.00 \\
+\midrule
+O08590 & false SP & Metazoa & \emph{Rattus norvegicus} & 763 & -- & 0.617 & 0.00 \\
+Q9VB46 & false SP (TM) & Metazoa & \emph{Drosophila melanogaster} & 579 & -- & 0.740 & 1.00 \\
+Q6P4Q7 & false SP & Metazoa & \emph{Homo sapiens} & 775 & -- & 0.916 & 0.20 \\
+P0DYC3 & false SP & Fungi & \emph{Talaromyces} sp. & 665 & -- & 0.997 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Five of the nine missed SPs have no SP among their 15 nearest training proteins: their mean embedding resembles that of
+proteins without an SP, and four of them have a score below 0.07. Three are long proteins of apicomplexans and humans
+(553--1085 residues), one of which (A0A7J6K7I9) has an SP of 64 residues, the longest in the benchmark set; two are short
+proteins of 73 and 84 residues. The other four lie among SPs and were missed with scores between 0.25 and 0.50. Of the four false positives, only Q9VB46 has an N-terminal TM helix.
+
+\end{document}
